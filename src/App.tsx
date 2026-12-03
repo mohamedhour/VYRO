@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
 import {
   KidSize,
   PRODUCTS,
@@ -16,6 +17,7 @@ import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { CatalogSection } from './components/CatalogSection';
 import { BrandStorySection } from './components/BrandStorySection';
+import { HomeProductTicker } from './components/HomeProductTicker';
 import { Footer } from './components/Footer';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import VyroFitFlow from './components/VyroFitFlow';
@@ -29,13 +31,18 @@ import { CustomerSession, logoutCustomer, readCustomerSession, refreshCustomerSe
 
 export function App() {
   return (
-    <LocaleProvider>
-      <StorefrontApp />
-    </LocaleProvider>
+    <BrowserRouter>
+      <LocaleProvider>
+        <StorefrontApp />
+      </LocaleProvider>
+    </BrowserRouter>
   );
 }
 
 function StorefrontApp() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isShopPage = location.pathname === '/shop';
   const staticDemo = import.meta.env.VITE_STATIC_DEMO === 'true';
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const [apiNotice, setApiNotice] = useState(
@@ -72,6 +79,15 @@ function StorefrontApp() {
       });
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (location.hash) {
+      const targetId = decodeURIComponent(location.hash.slice(1));
+      requestAnimationFrame(() => document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' }));
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [location.pathname, location.hash]);
 
   const handleOrderCreated = (order: TrackedOrder) => {
     setTrackedOrders(writeTrackedOrder(order));
@@ -211,8 +227,7 @@ function StorefrontApp() {
   };
 
   const handleShopCollection = () => {
-    const shopEl = document.getElementById('shop');
-    shopEl?.scrollIntoView({ behavior: 'smooth' });
+    navigate('/shop');
   };
 
   const totalCartCount = cartItems.reduce(
@@ -223,24 +238,18 @@ function StorefrontApp() {
   return (
     <div className="min-h-screen flex flex-col bg-[#06070B] text-zinc-100">
       <Navbar
-        activeSection="home"
+        activeSection={isShopPage ? 'shop' : location.hash === '#about' ? 'about' : 'home'}
         searchQuery={searchQuery}
         onSearchChange={(q) => {
           setSearchQuery(q);
-          if (q.trim() !== '') {
-            document
-              .getElementById('shop')
-              ?.scrollIntoView({ behavior: 'smooth' });
-          }
+          if (q.trim() !== '') navigate('/shop');
         }}
         wishlistCount={wishlistIds.length}
         cartCount={totalCartCount}
         showWishlistOnly={showWishlistOnly}
         onToggleWishlistFilter={() => {
           setShowWishlistOnly((prev) => !prev);
-          document
-            .getElementById('shop')
-            ?.scrollIntoView({ behavior: 'smooth' });
+          navigate('/shop');
         }}
         onOpenCart={() => setIsCartOpen(true)}
         onOpenFitStudio={() => setIsFitStudioOpen(true)}
@@ -250,35 +259,46 @@ function StorefrontApp() {
       />
 
       <main className="flex-1">
-        <HeroSection
-          onShopCollection={handleShopCollection}
-          onOpenFitStudio={() => setIsFitStudioOpen(true)}
-        />
-
-        <CatalogSection
-          products={filteredProducts}
-          categoryOptions={categoryOptions}
-          apiNotice={apiNotice}
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-          searchQuery={searchQuery}
-          onClearSearch={() => setSearchQuery('')}
-          showWishlistOnly={showWishlistOnly}
-          onClearWishlistFilter={() => setShowWishlistOnly(false)}
-          wishlistIds={wishlistIds}
-          onToggleWishlist={handleToggleWishlist}
-          onSelectProduct={(product) => setSelectedProduct(product)}
-          onQuickAdd={(product, size, colorName) => {
-            handleAddToCart(product, size, colorName);
-            setIsCartOpen(true);
-          }}
-        />
-
-        <BrandStorySection onOpenFitStudio={() => setIsFitStudioOpen(true)} />
+        {isShopPage ? (
+          <CatalogSection
+            products={filteredProducts}
+            categoryOptions={categoryOptions}
+            apiNotice={apiNotice}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+            searchQuery={searchQuery}
+            onClearSearch={() => setSearchQuery('')}
+            showWishlistOnly={showWishlistOnly}
+            onClearWishlistFilter={() => setShowWishlistOnly(false)}
+            wishlistIds={wishlistIds}
+            onToggleWishlist={handleToggleWishlist}
+            onSelectProduct={(product) => setSelectedProduct(product)}
+            onQuickAdd={(product, size, colorName) => {
+              handleAddToCart(product, size, colorName);
+              setIsCartOpen(true);
+            }}
+          />
+        ) : (
+          <>
+            <HeroSection
+              onShopCollection={handleShopCollection}
+              onOpenFitStudio={() => setIsFitStudioOpen(true)}
+            />
+            <HomeProductTicker
+              products={products}
+              onSelectProduct={(product) => setSelectedProduct(product)}
+              onViewShop={handleShopCollection}
+            />
+            <BrandStorySection onOpenFitStudio={() => setIsFitStudioOpen(true)} />
+          </>
+        )}
       </main>
 
       <Footer
-        onSelectCategory={setSelectedCategory}
+        onSelectCategory={(category) => {
+          setSelectedCategory(category);
+          navigate('/shop');
+        }}
         onOpenFitStudio={() => setIsFitStudioOpen(true)}
         categories={categoryOptions}
       />

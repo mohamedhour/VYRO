@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Syne:wght@500;600;700;800&family=Unbounded:wght@500;600;700;800&display=swap');
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------- */
@@ -12,8 +12,8 @@
   --color-vyro-line: #232326;       /* hairlines / borders */
   --color-vyro-white: #ededec;      /* primary text */
   --color-vyro-mute: #8b8b90;       /* secondary text */
-  --color-vyro-accent: #9fe8ff;     /* ice blue */
-  --color-vyro-accent-dim: #5b7d85; /* accent at rest / on dark */
+  --color-vyro-accent: #f43f5e;    /* VYRO crimson */
+  --color-vyro-accent-dim: #be123c;/* accent at rest / on dark */
 
   /* Type */
   --font-display: 'Syne', ui-sans-serif, system-ui, sans-serif;
@@ -49,12 +49,68 @@ html {
   animation-play-state: paused;
 }
 
+@keyframes home-products-ticker {
+  to { transform: translateX(-50%); }
+}
+
+.home-product-window {
+  overflow: hidden;
+}
+
+.home-product-track {
+  animation: home-products-ticker 48s linear infinite;
+  will-change: transform;
+}
+
+.home-product-window:hover .home-product-track,
+.home-product-window:focus-within .home-product-track {
+  animation-play-state: paused;
+}
+
+[dir='rtl'] .home-product-track {
+  animation-direction: reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-product-window {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+
+  .home-product-track {
+    animation: none;
+    will-change: auto;
+  }
+
+  .home-product-track > [aria-hidden='true'] {
+    display: none;
+  }
+}
+
 body {
   background-color: var(--color-vyro-black);
   color: var(--color-vyro-white);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+@media (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  input:not([type='checkbox']):not([type='radio']),
+  select {
+    min-height: 2.75rem;
+  }
+
+  textarea {
+    min-height: 5.5rem;
+  }
 }
 
 .vyro-fit-flow {
@@ -87,7 +143,7 @@ body {
 
 /* Visible, deliberate focus ring instead of the browser default */
 :focus-visible {
-  outline: 1px solid var(--color-vyro-accent);
+  outline: 2px solid var(--color-vyro-accent);
   outline-offset: 3px;
 }
 
