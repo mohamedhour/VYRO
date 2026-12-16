@@ -14,7 +14,7 @@ interface Bindings {
   ASSETS: { fetch(request: Request): Promise<Response> }
   TIDB_HOST: string
   TIDB_DATABASE: string
-  TIDB_USERNAME: string
+  TIDB_USERNAME_SECRET: string
   TIDB_PASSWORD: string
 }
 
@@ -23,7 +23,7 @@ export default {
     ;(globalThis as typeof globalThis & { __VYRO_TIDB_CONFIG?: Record<string, string> }).__VYRO_TIDB_CONFIG = {
       host: env.TIDB_HOST,
       database: env.TIDB_DATABASE,
-      username: env.TIDB_USERNAME,
+      username: env.TIDB_USERNAME_SECRET,
       password: env.TIDB_PASSWORD,
     }
     const pathname = new URL(request.url).pathname

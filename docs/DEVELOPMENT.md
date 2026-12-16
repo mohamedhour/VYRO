@@ -14,7 +14,7 @@ Root `.env.example` documents frontend and `server.ts` settings. Backend `.env.e
 | `VYRO_ALLOWED_ORIGINS` | Node backend | Allowed browser origins |
 | `VYRO_SESSION_SECRET` | API runtimes | Session signing secret; keep private and unique per environment |
 | `TIDB_HOST`, `TIDB_DATABASE` | Worker | TiDB connection location and database name |
-| `TIDB_USERNAME`, `TIDB_PASSWORD` | Worker secret bindings | Database credentials; configure both as Cloudflare secrets for the target environment |
+| `TIDB_USERNAME_SECRET`, `TIDB_PASSWORD` | Worker secret bindings | Database credentials; configure both as Cloudflare secrets for the target environment. The username binding uses a distinct name to avoid collision with the existing plaintext `TIDB_USERNAME` variable during migration. |
 | `GEMINI_API_KEY` | `server.ts` | Optional AI stylist/try-on provider key |
 | `NODE_ENV`, `CLOUDFLARE_WORKER`, `VYRO_IS_HTTPS`, `VYRO_DEBUG` | Server/runtime | Runtime mode, cookie transport, and debug behavior |
 

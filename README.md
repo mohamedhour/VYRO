@@ -81,7 +81,7 @@ The tests use fixtures and pure logic; they do not connect to a database. See `d
 
 ## Deployment
 
-Production is a Cloudflare Worker configured by `wrangler.jsonc`. The Worker serves built frontend assets and forwards API routes to `server.ts`/`backend/server.js`, using TiDB Cloud bindings. Set `TIDB_USERNAME`, `TIDB_PASSWORD`, and `VYRO_SESSION_SECRET` as Cloudflare secrets; do not place credentials in Wrangler `vars`. Cloudflare deploy credentials are managed outside the repository. Do not deploy from this document or from a local environment configured with production database credentials; follow the project's reviewed release process.
+Production is a Cloudflare Worker configured by `wrangler.jsonc`. The Worker serves built frontend assets and forwards API routes to `server.ts`/`backend/server.js`, using TiDB Cloud bindings. Set `TIDB_USERNAME_SECRET`, `TIDB_PASSWORD`, and `VYRO_SESSION_SECRET` as Cloudflare secrets; do not place credentials in Wrangler `vars`. `TIDB_USERNAME_SECRET` is deliberately distinct from the existing plaintext `TIDB_USERNAME` variable so the two bindings do not conflict during the transition. After deploying the code with the new secret, verify database connectivity before removing the old plaintext variable. Cloudflare deploy credentials are managed outside the repository. Do not deploy from this document or from a local environment configured with production database credentials; follow the project's reviewed release process.
 
 ## Security notes
 
