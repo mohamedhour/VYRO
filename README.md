@@ -17,7 +17,7 @@
 
 VYRO is a full-stack fashion commerce platform that pairs a customer-facing storefront with an administration workspace. The project brings product discovery, customer accounts, checkout, order operations, promotions, and inventory management into one application, styled around the VYRO futuristic fashion identity.
 
-> The banner above is an existing VYRO campaign asset. A screenshot gallery is not included yet; see [Visual showcase](#visual-showcase) for the screenshots needed to complete it.
+> The banner above uses original VYRO campaign artwork. A privacy-cropped dashboard screenshot is available in the [Visual showcase](#visual-showcase).
 
 ## Table of contents
 
@@ -190,20 +190,25 @@ The test suite covers promo rules, CSV generation, order identifiers, bcrypt com
 
 ## Visual showcase
 
-The repository currently includes the campaign artwork used at the top of this README, but it does not include verified application screenshots. To complete the gallery, provide fresh, non-sensitive screenshots from the running application for these views:
+### Admin dashboard
 
-| Suggested filename | View to capture |
+This dashboard capture shows the VYRO campaign banner. Account identity and live business metrics are excluded.
+
+![VYRO Admin dashboard campaign banner](docs/screenshots/admin-dashboard.png)
+
+Additional screenshots can be added as safe, non-sensitive captures become available:
+
+| Suggested filename | View |
 | --- | --- |
 | `docs/screenshots/homepage.png` | Storefront homepage |
 | `docs/screenshots/product-catalog.png` | Product catalog and filters |
 | `docs/screenshots/product-details.png` | Product detail view |
 | `docs/screenshots/cart-checkout.png` | Cart and checkout, using synthetic details |
-| `docs/screenshots/admin-dashboard.png` | Admin dashboard with non-sensitive data |
 | `docs/screenshots/inventory-management.png` | Inventory management |
 | `docs/screenshots/orders-management.png` | Orders management with synthetic or sanitized records |
 | `docs/screenshots/promo-codes-management.png` | Promo code management |
 
-Do not include customer names, email addresses, phone numbers, addresses, session data, tokens, or production order details in screenshots. These are requested filenames only; the image files are not present or linked yet.
+Do not include customer names, email addresses, phone numbers, addresses, session data, tokens, or production order details in future screenshots. Avoid publishing private business metrics unless the owner explicitly approves them.
 
 ## Documentation
 
