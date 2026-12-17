@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install root dependencies
+        run: npm ci
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+      - name: Lint
+        run: npm run lint
+      - name: Run tests
+        run: npm test
+      - name: Check backend syntax
+        run: |
+          node --check backend/server.js
+          node --check backend/checkout-idempotency.js
+          node --check backend/scripts/bootstrap-cloud-admin.mjs
+      - name: Build frontend
+        run: npm run build
+      - name: Validate Worker bundle
+        run: npx --yes wrangler@4 deploy --dry-run

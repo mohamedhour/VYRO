@@ -14,7 +14,7 @@ Root `.env.example` documents frontend and `server.ts` settings. Backend `.env.e
 | `VYRO_ALLOWED_ORIGINS` | Node backend | Allowed browser origins |
 | `VYRO_SESSION_SECRET` | API runtimes | Session signing secret; keep private and unique per environment |
 | `TIDB_HOST`, `TIDB_DATABASE` | Worker | TiDB connection location and database name |
-| `TIDB_USERNAME_SECRET`, `TIDB_PASSWORD` | Worker secret bindings | Database credentials; configure both as Cloudflare secrets for the target environment. The username binding uses a distinct name to avoid collision with the existing plaintext `TIDB_USERNAME` variable during migration. |
+| `TIDB_USERNAME_SECRET`, `TIDB_PASSWORD` | Worker secret bindings | Database credentials; configure both as Cloudflare secrets for the target environment. The username binding name is distinct from the legacy plaintext variable name. |
 | `GEMINI_API_KEY` | `server.ts` | Optional AI stylist/try-on provider key |
 | `NODE_ENV`, `CLOUDFLARE_WORKER`, `VYRO_IS_HTTPS`, `VYRO_DEBUG` | Server/runtime | Runtime mode, cookie transport, and debug behavior |
 
@@ -29,7 +29,7 @@ npm test
 node --check backend/server.js
 ```
 
-`npm test` runs database-independent unit checks for promo rules and report CSV generation. These checks do not verify database transactions, auth against a live database, Cloudflare bindings, network access, or production behavior. Runtime integration checks require an explicitly isolated local test database and synthetic data.
+`npm test` runs database-independent unit checks for promo rules, report CSV generation, order identifiers, bcrypt compatibility, and checkout idempotency. These checks do not verify database transactions against a live database, auth against a live database, Cloudflare bindings, network access, or production behavior. Runtime integration checks require an explicitly isolated local test database and synthetic data.
 
 The `backend/` package has a separate lockfile. Validate or install it separately with `npm install --prefix backend`; do not remove its manifest or lockfile as duplicates.
 

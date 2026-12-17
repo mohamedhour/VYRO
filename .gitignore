@@ -30,7 +30,12 @@ publish-sync/
 .tmp/
 .wrangler/
 
+# Local admin bootstrap helper accepts credentials through command-line args.
+/backend/scripts/create-admin.js
+
 # Local database files and backups (keep schema and migration SQL tracked)
+/backups/
+/VYRO-Database-Backups/
 *.sqlite
 *.sqlite3
 *.db
@@ -39,6 +44,8 @@ ibdata1
 *.sql.gz
 *.sql.bak
 *.sql.backup
+*_20??????_??????.sql
+*_20??????_??????.sql.gz
 *.backup.sql
 *-backup.sql
 *_backup.sql
