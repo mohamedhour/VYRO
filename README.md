@@ -238,7 +238,7 @@ Contributions and focused bug reports are welcome. Before proposing a change:
 
 ## License
 
-No `LICENSE` file is currently included in this repository. The project’s license has not been specified; do not assume that the code is available for reuse under an open-source license.
+This project is licensed under the [MIT License](LICENSE). The license permits reuse, modification, distribution, and private use, subject to its notice and warranty terms.
 
 ## Author and acknowledgements
 
