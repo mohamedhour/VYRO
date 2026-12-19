@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/assets/aistudio/VYRO_FASHION_campaign.png" alt="VYRO Fashion — Dress the Future" width="100%" />
+<img src="public/assets/products/vyro_campaign_full_outfit.jpg" alt="VYRO FW26 Cyber-Street collection — complete campaign outfit" width="100%" />
 
 # VYRO Fashion
 
@@ -17,7 +17,7 @@
 
 VYRO is a full-stack fashion commerce platform that pairs a customer-facing storefront with an administration workspace. The project brings product discovery, customer accounts, checkout, order operations, promotions, and inventory management into one application, styled around the VYRO futuristic fashion identity.
 
-> The banner above uses original VYRO campaign artwork. A privacy-cropped dashboard screenshot is available in the [Visual showcase](#visual-showcase).
+> The cover features current VYRO collection photography without an outdated storefront mockup. A dashboard preview is available in the [Visual showcase](#visual-showcase).
 
 ## Table of contents
 
