@@ -16,6 +16,7 @@ import { SafeImage } from './SafeImage';
 import { useLocale } from '../context/locale';
 import { TrackedOrder } from '../lib/orderTracking';
 import { openWhatsAppOrder, whatsAppOrderUrl } from '../lib/whatsapp';
+import { useStoreContact } from '../context/useStoreContact';
 import { getPromoCustomerId, validatePromoCode } from '../lib/promo';
 import { confirmAccountOrder, CustomerSession } from '../lib/customerAuth';
 
@@ -53,6 +54,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   customerSession,
   onCustomerSessionChange,
 }) => {
+  const { whatsAppNumber } = useStoreContact();
   const { t } = useLocale();
   const [step, setStep] = useState<'bag' | 'checkout' | 'confirmed'>('bag');
   const [fullName, setFullName] = useState('');
@@ -137,7 +139,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       setConfirmedWhatsAppMessage(whatsappMessage);
       if (whatsappTab && !whatsappTab.closed) {
         whatsappTab.opener = null;
-        whatsappTab.location.replace(whatsAppOrderUrl(whatsappMessage));
+        whatsappTab.location.replace(whatsAppOrderUrl(whatsappMessage, whatsAppNumber));
       }
       onOrderCreated({
         id: newOrderNumber,
@@ -204,7 +206,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       'Paiement à la livraison, merci.',
     ];
     if (promoIsCurrent) setPromoMessage('WhatsApp orders do not reserve promo discounts; the code will need manual verification.');
-    openWhatsAppOrder(lines.join('\n'));
+    openWhatsAppOrder(lines.join('\n'), whatsAppNumber);
   };
 
   const handleCloseDrawer = () => {
@@ -270,7 +272,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               {orderDiscountMad > 0 && <p className="text-sm font-semibold text-emerald-400">Promo discount: −{orderDiscountMad} MAD · Total: {orderTotalMad} MAD</p>}
               <button
                 type="button"
-                onClick={() => openWhatsAppOrder(confirmedWhatsAppMessage)}
+                onClick={() => openWhatsAppOrder(confirmedWhatsAppMessage, whatsAppNumber)}
                 className="mx-auto inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] px-4 py-3 text-sm font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/[0.15]"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" /> Open order in WhatsApp
@@ -312,6 +314,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <div className="w-20 h-20 rounded-xl overflow-hidden bg-[#07090F] border border-white/10 shrink-0">
                       <SafeImage
                         src={colorway?.imageUrl ?? item.product.imageUrl}
+                        fallbackSrc={item.product.imageUrl}
                         alt={`${item.product.name} — ${item.colorName}`}
                         className="w-full h-full object-cover"
                         style={{ objectPosition: item.product.imagePosition }}

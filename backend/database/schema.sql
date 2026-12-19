@@ -14,8 +14,10 @@ CREATE TABLE IF NOT EXISTS users (
     id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     full_name     VARCHAR(150)    NOT NULL,
     email         VARCHAR(190)    NOT NULL,
+    profile_image_key VARCHAR(180) NULL,
     password_hash VARCHAR(255)    NOT NULL,
     is_admin      TINYINT(1)      NOT NULL DEFAULT 0,
+    auth_version  INT UNSIGNED   NOT NULL DEFAULT 0,
     created_at    TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at    TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_users_email (email)
@@ -115,9 +117,11 @@ CREATE TABLE IF NOT EXISTS orders (
     total          INT UNSIGNED    NOT NULL,
     status         ENUM('placed','pending','confirmed','processing','shipped','delivered','cancelled')
                    NOT NULL DEFAULT 'pending',
+    archived_at    TIMESTAMP      NULL DEFAULT NULL,
     created_at     TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_orders_order_number (order_number),
     KEY idx_orders_user (user_id),
+    KEY idx_orders_archived_created (archived_at, created_at),
     CONSTRAINT fk_orders_user
         FOREIGN KEY (user_id) REFERENCES users(id)
         ON DELETE SET NULL ON UPDATE CASCADE

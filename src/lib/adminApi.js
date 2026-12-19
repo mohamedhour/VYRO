@@ -8,33 +8,40 @@ import { API_BASE } from './apiBase'
  * Access-Control-Allow-Credentials: true. See vyro-backend/config/config.php.
  */
 async function request(path, options = {}) {
+  const controller = options.signal ? null : new AbortController()
+  const signal = options.signal || controller.signal
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null
   let csrfToken = null
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes((options.method || 'GET').toUpperCase())) {
-    const csrfResponse = await fetch(`${API_BASE}/api/auth/csrf.php`, { credentials: 'include' })
-    const csrfBody = await csrfResponse.json().catch(() => null)
-    if (!csrfResponse.ok || !csrfBody?.success || !csrfBody?.data?.csrfToken) {
-      throw new ApiError('Could not establish a secure session. Refresh and try again.', csrfResponse.status)
-    }
-    csrfToken = csrfBody.data.csrfToken
-  }
-  let response
   try {
-    response = await fetch(`${API_BASE}${path}`, {
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json', ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}), ...options.headers },
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes((options.method || 'GET').toUpperCase())) {
+      const csrfResponse = await fetch(`${API_BASE}/api/auth/csrf.php`, { credentials: 'include', signal })
+      const csrfBody = await csrfResponse.json().catch(() => null)
+      if (!csrfResponse.ok || !csrfBody?.success || !csrfBody?.data?.csrfToken) {
+        throw new ApiError('Could not establish a secure session. Refresh and try again.', csrfResponse.status)
+      }
+      csrfToken = csrfBody.data.csrfToken
+    }
+    const response = await fetch(`${API_BASE}${path}`, {
       ...options,
+      credentials: 'include',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', ...options.headers, ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}) },
+      signal,
     })
-  } catch {
-    throw new ApiError('Could not reach the server. Is the backend running?', 0)
+    const body = await response.json().catch(() => null)
+
+    if (!response.ok || !body?.success) {
+      throw new ApiError(body?.error ?? 'Something went wrong. Please try again.', response.status, body?.details)
+    }
+
+    return body.data
+  } catch (error) {
+    if (signal.aborted) throw new ApiError('The request timed out. Please try again.', 0)
+    if (error instanceof ApiError) throw error
+    throw new ApiError('Could not reach the server. Please try again.', 0)
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId)
   }
-
-  const body = await response.json().catch(() => null)
-
-  if (!response.ok || !body?.success) {
-    throw new ApiError(body?.error ?? 'Something went wrong. Please try again.', response.status, body?.details)
-  }
-
-  return body.data
 }
 
 export class ApiError extends Error {
@@ -53,10 +60,22 @@ export const adminApi = {
   logout: () => post('/api/auth/logout.php', {}),
   me: () => request('/api/auth/me.php'),
 
+  // Admin profile and account security
+  profile: () => request('/api/admin/profile.php'),
+  storeWhatsApp: () => request('/api/admin/store-whatsapp.php'),
+  saveStoreWhatsApp: (whatsAppNumber) => post('/api/admin/store-whatsapp.php', { whatsAppNumber }),
+  updateProfile: (fullName) => post('/api/admin/profile-update.php', { fullName }),
+  changeProfilePassword: (currentPassword, newPassword, confirmPassword) => post('/api/admin/profile-password.php', { currentPassword, newPassword, confirmPassword }),
+  removeProfileImage: () => request('/api/admin/profile-photo.php', { method: 'DELETE' }),
+  administratorAccessList: () => request('/api/admin/access-list.php'),
+  grantAdministratorAccess: (email, currentPassword) => post('/api/admin/access-grant.php', { email, currentPassword }),
+
   // Dashboard
   dashboard: () => request('/api/admin/dashboard.php'),
   revenueHistory: () => request('/api/admin/revenue-history.php'),
   analytics: (from, to) => request(`/api/admin/analytics.php?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  dropCampaign: () => request('/api/admin/drop-campaign.php'),
+  saveDropCampaign: (campaign) => post('/api/admin/drop-campaign.php', campaign),
 
   // Products
   products: () => request('/api/admin/products-list.php'),
@@ -73,9 +92,11 @@ export const adminApi = {
   deleteCategory: (id) => post('/api/admin/categories-delete.php', { id }),
 
   // Orders
-  orders: () => request('/api/admin/orders-list.php'),
+  orders: (archived = false) => request(`/api/admin/orders-list.php${archived === 'all' ? '?archived=all' : archived ? '?archived=1' : ''}`),
   orderDetail: (id) => request(`/api/admin/order-detail.php?id=${encodeURIComponent(id)}`),
   updateOrderStatus: (id, status) => post('/api/admin/orders-update-status.php', { id, status }),
+  archiveOrder: (id) => post('/api/admin/orders-archive.php', { id }),
+  restoreOrder: (id) => post('/api/admin/orders-restore.php', { id }),
 
   // Customers & inventory
   customers: () => request('/api/admin/customers-list.php'),

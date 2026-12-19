@@ -3,6 +3,7 @@ import { X, Heart, ShoppingBag, Check, MessageCircle, Flame } from 'lucide-react
 import { KidSize, MOROCCO_CITIES, Product } from '../data/catalog';
 import { SafeImage } from './SafeImage';
 import { useLocale } from '../context/locale';
+import { useStoreContact } from '../context/useStoreContact';
 import { openWhatsAppOrder, productWhatsAppMessage } from '../lib/whatsapp';
 
 interface ProductDetailModalProps {
@@ -23,6 +24,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onAddToCart,
 }) => {
   const { t } = useLocale();
+  const { whatsAppNumber } = useStoreContact();
   const [selectedSize, setSelectedSize] = useState<KidSize>('M');
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const [justAdded, setJustAdded] = useState(false);
@@ -46,7 +48,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     size: activeSize,
     priceMad: product.priceMad,
     city: orderCity,
-  }));
+  }), whatsAppNumber);
   const selectedSizeStock = product.stockBySize?.[activeSize] ?? product.stock;
   const hasScarcityBadge = ['limited drop', 'campaign look'].includes(product.edition.trim().toLowerCase());
 
@@ -71,6 +73,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         <div className="relative h-[30dvh] max-h-[260px] min-h-[170px] w-full shrink-0 overflow-hidden bg-[#07090F] md:aspect-auto md:h-auto md:max-h-none md:min-h-0 md:w-1/2">
           <SafeImage
             src={activeColor?.imageUrl ?? product.imageUrl}
+            fallbackSrc={product.imageUrl}
             alt={`${product.name} — ${activeColor.name}`}
             className={`w-full h-full object-cover ${product.imageScale ?? ''}`}
             style={{ objectPosition: product.imagePosition }}
@@ -119,12 +122,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     type="button"
                     onClick={() => setSelectedColorIdx(idx)}
                     aria-label={`${t('product.selectColor')} ${color.name}`}
-                    className={`w-8 h-8 rounded-full border-2 transition-transform ${
+                    className={`w-8 h-8 rounded-full border-2 transition-all ${
                       selectedColorIdx === idx
-                        ? 'border-rose-500 scale-110'
+                        ? 'border-[#0b0e16] scale-110'
                         : 'border-white/20 hover:border-white/50'
                     }`}
-                    style={{ backgroundColor: color.hex }}
+                    aria-pressed={selectedColorIdx === idx}
+                    style={{
+                      backgroundColor: color.hex,
+                      boxShadow: selectedColorIdx === idx
+                        ? `0 0 0 1px #0b0e16, 0 0 0 3px ${color.hex}, 0 0 14px ${color.hex}80`
+                        : undefined,
+                    }}
                   />
                 ))}
               </div>
@@ -233,6 +242,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           <div className="mx-auto flex max-w-xl items-center gap-3">
             <SafeImage
               src={activeColor?.imageUrl ?? product.imageUrl}
+              fallbackSrc={product.imageUrl}
               alt={`${product.name} — ${activeColor.name}`}
               className="h-11 w-11 shrink-0 rounded-lg border border-white/10 object-cover"
               style={{ objectPosition: product.imagePosition }}

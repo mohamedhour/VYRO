@@ -3,22 +3,27 @@ import { Sparkles } from 'lucide-react';
 
 interface SafeImageProps {
   src: string;
+  fallbackSrc?: string;
   alt: string;
   className?: string;
   style?: React.CSSProperties;
   fallbackLabel?: string;
+  loading?: 'eager' | 'lazy';
 }
 
 export const SafeImage: React.FC<SafeImageProps> = ({
   src,
+  fallbackSrc,
   alt,
   className = '',
   style,
   fallbackLabel = 'VYRO',
+  loading = 'lazy',
 }) => {
-  const [hasError, setHasError] = useState(false);
+  const [failedSource, setFailedSource] = useState('');
+  const imageSource = failedSource === src ? (fallbackSrc && fallbackSrc !== src ? fallbackSrc : '') : src;
 
-  if (hasError) {
+  if (!imageSource || failedSource === imageSource) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-zinc-900 via-[#0B0E17] to-zinc-950 text-zinc-400 select-none ${className}`}
@@ -36,10 +41,13 @@ export const SafeImage: React.FC<SafeImageProps> = ({
 
   return (
     <img
-      src={src}
+      src={imageSource}
       alt={alt}
+      loading={loading}
+      decoding="async"
+      fetchPriority={loading === 'lazy' ? 'low' : 'auto'}
       referrerPolicy="no-referrer"
-      onError={() => setHasError(true)}
+      onError={() => setFailedSource(imageSource)}
       className={className}
       style={style}
     />

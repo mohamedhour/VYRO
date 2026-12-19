@@ -1,11 +1,20 @@
-const VYRO_WHATSAPP_NUMBER = '212774570023';
+export const DEFAULT_WHATSAPP_NUMBER = '212774570023';
 
-export function openWhatsAppOrder(message: string): void {
-  window.open(whatsAppOrderUrl(message), '_blank', 'noopener,noreferrer');
+export function whatsAppSupportUrl(locale: string = 'en', orderNumber?: string, whatsAppNumber = DEFAULT_WHATSAPP_NUMBER): string {
+  const message = locale === 'ar' || locale === 'ary'
+    ? `السلام عليكم VYRO، أحتاج مساعدة بخصوص طلبي${orderNumber ? ` ${orderNumber}` : ''}.`
+    : locale === 'fr'
+      ? `Bonjour VYRO, j’ai besoin d’aide concernant ma commande${orderNumber ? ` ${orderNumber}` : ''}.`
+      : `Hello VYRO, I need help with my order${orderNumber ? ` ${orderNumber}` : ''}.`;
+  return `https://wa.me/${whatsAppNumber}?text=${encodeURIComponent(message)}`;
 }
 
-export function whatsAppOrderUrl(message: string): string {
-  return `https://wa.me/${VYRO_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+export function openWhatsAppOrder(message: string, whatsAppNumber = DEFAULT_WHATSAPP_NUMBER): void {
+  window.open(whatsAppOrderUrl(message, whatsAppNumber), '_blank', 'noopener,noreferrer');
+}
+
+export function whatsAppOrderUrl(message: string, whatsAppNumber = DEFAULT_WHATSAPP_NUMBER): string {
+  return `https://wa.me/${whatsAppNumber}?text=${encodeURIComponent(message)}`;
 }
 
 export function productWhatsAppMessage({

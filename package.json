@@ -10,7 +10,7 @@
     "start:chat": "tsx server.ts",
     "build": "vite build",
     "lint": "oxlint",
-    "test": "node scripts/test-promo-rules.cjs && tsx scripts/test-report-csv.ts && tsx --test backend/order-id.test.ts && node --test backend/bcrypt-compat.test.cjs backend/checkout-idempotency.test.cjs",
+    "test": "node scripts/test-promo-rules.cjs && tsx scripts/test-report-csv.ts && tsx --test backend/order-id.test.ts && node --test backend/admin-profile.test.cjs backend/bcrypt-compat.test.cjs backend/checkout-idempotency.test.cjs backend/order-archive.test.cjs backend/store-contact.test.cjs backend/stylist-fallback.test.cjs",
     "test:promo": "node scripts/test-promo-rules.cjs",
     "test:reports": "tsx scripts/test-report-csv.ts",
     "preview": "vite preview",

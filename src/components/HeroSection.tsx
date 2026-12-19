@@ -1,149 +1,90 @@
 import React from 'react';
-import {
-  ArrowRight,
-  ArrowDown,
-  Shirt,
-  Gem,
-  ShieldCheck,
-  Truck,
-  Headphones,
-} from 'lucide-react';
+import { ArrowDown, ArrowRight, Gem, ShieldCheck, Truck } from 'lucide-react';
 import { HERO_IMAGE_URL } from '../data/catalog';
 import { SafeImage } from './SafeImage';
 import { useLocale } from '../context/locale';
 
 interface HeroSectionProps {
   onShopCollection: () => void;
-  onOpenFitStudio: () => void;
 }
 
 const TRUST_ITEMS = [
-  {
-    icon: Gem,
-    title: 'trust.quality',
-    subtitle: 'trust.qualitySub',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'trust.secure',
-    subtitle: 'trust.secureSub',
-  },
-  {
-    icon: Truck,
-    title: 'trust.delivery',
-    subtitle: 'trust.deliverySub',
-  },
-  {
-    icon: Headphones,
-    title: 'trust.support',
-    subtitle: 'trust.supportSub',
-  },
+  { icon: Gem, title: 'trust.quality' },
+  { icon: ShieldCheck, title: 'trust.secure' },
+  { icon: Truck, title: 'trust.delivery' },
 ];
 
-export const HeroSection: React.FC<HeroSectionProps> = ({
-  onShopCollection,
-  onOpenFitStudio,
-}) => {
+export const HeroSection: React.FC<HeroSectionProps> = ({ onShopCollection }) => {
   const { t } = useLocale();
+
   return (
     <>
       <section
         id="home"
-        className="relative flex min-h-[calc(100vh-3.5rem)] flex-col justify-between overflow-hidden bg-[#06070B] md:min-h-[calc(100vh-4rem)]"
+        aria-labelledby="home-hero-title"
+        className="relative isolate flex min-h-[min(760px,calc(100svh-3.5rem))] overflow-hidden bg-[#05070d] md:min-h-[min(820px,calc(100svh-4rem))]"
       >
-      {/* Full-bleed campaign artwork */}
-      <div className="absolute inset-0 z-0">
-        <SafeImage
-          src={HERO_IMAGE_URL}
-          alt="VYRO FASHION campaign"
-          className="absolute inset-x-0 -top-[11%] h-[111%] w-full object-cover object-[64%_bottom] sm:object-[62%_bottom] md:inset-0 md:h-full md:object-[62%_center]"
-        />
-        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#06070B]/90 via-[#06070B]/10 to-[#06070B]/15 md:hidden" />
-      </div>
-
-      {/* Transparent hit areas align with the CTA artwork on tablet and desktop. */}
-      <div className="pointer-events-none absolute inset-0 z-10 hidden md:block">
-        <button
-          type="button"
-          onClick={onShopCollection}
-          aria-label={t('hero.shop')}
-          title={t('hero.shop')}
-          className="pointer-events-auto absolute left-[4.8%] top-[65%] h-[7%] w-[12.8%] rounded-md bg-transparent focus-visible:outline-none"
-        />
-        <button
-          type="button"
-          onClick={onOpenFitStudio}
-          aria-label={t('hero.fit')}
-          title={t('hero.fit')}
-          className="pointer-events-auto absolute left-[19.2%] top-[65%] h-[7%] w-[13.6%] rounded-md bg-transparent focus-visible:outline-none"
-        />
-      </div>
-
-      {/* Mobile CTAs stay visible where the artwork hit areas are hidden. */}
-      <div className="relative z-20 mt-auto w-full px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:px-4 md:hidden">
-        <div className="mx-auto grid max-w-sm grid-cols-2 gap-2.5 sm:gap-3">
-          <button
-            type="button"
-            onClick={onShopCollection}
-            className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-2.5 text-center text-[11px] font-semibold text-white transition-colors hover:bg-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 xs:gap-2 xs:px-3 xs:text-xs"
-          >
-            <span>{t('hero.shop')}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={onOpenFitStudio}
-            className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-[#0B0E16]/90 px-2.5 text-center text-[11px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 xs:gap-2 xs:px-3 xs:text-xs"
-          >
-            <span>{t('hero.fit')}</span>
-            <Shirt className="h-4 w-4" aria-hidden="true" />
-          </button>
+        <div aria-hidden="true" className="absolute inset-0 -z-20">
+          <SafeImage
+            src={HERO_IMAGE_URL}
+            alt=""
+            className="h-full w-full object-cover object-[67%_44%]"
+          />
         </div>
-      </div>
+        {/* The original campaign art contains baked-in legacy copy and a paused Fit CTA.
+            These layered scrims keep that artwork atmospheric while real controls and copy sit above it. */}
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#05070d_0%,rgba(5,7,13,.98)_40%,rgba(5,7,13,.88)_52%,rgba(5,7,13,.34)_72%,rgba(5,7,13,.12)_100%)]" />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#05070d_0%,rgba(5,7,13,.96)_9%,transparent_23%,transparent_65%,#05070d_100%)]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -left-36 top-1/4 -z-10 h-80 w-80 rounded-full bg-blue-600/20 blur-[120px]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-32 top-1/3 -z-10 h-96 w-96 rounded-full bg-rose-600/20 blur-[130px]" />
 
-      <a
-        href="#shop"
-        className="absolute bottom-6 right-6 z-20 hidden items-center gap-2 text-xs font-medium text-white/80 transition-colors hover:text-white md:inline-flex lg:bottom-8 lg:right-10"
-      >
-        <ArrowDown className="h-4 w-4 text-rose-500" aria-hidden="true" />
-        <span>{t('hero.scroll')}</span>
-      </a>
-      </section>
-
-      <div
-        role="region"
-        aria-label={t('story.kicker')}
-        className="w-full overflow-hidden border-y border-white/[0.08] bg-[#080A10] py-3.5"
-      >
-        <div className="animate-marquee flex w-max whitespace-nowrap">
-          {[0, 1].map((copy) => (
-            <div
-              key={copy}
-              aria-hidden={copy === 1}
-              role={copy === 0 ? 'list' : undefined}
-              className="flex shrink-0 items-center gap-7 pr-7 sm:gap-10 sm:pr-10"
-            >
-              {TRUST_ITEMS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <React.Fragment key={item.title}>
-                    <div
-                      role={copy === 0 ? 'listitem' : undefined}
-                      className="flex items-center gap-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-100 sm:text-xs"
-                    >
-                      <Icon className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
-                      <span>
-                        {t(item.title)} <span className="text-zinc-500">—</span> {t(item.subtitle)}
-                      </span>
-                    </div>
-                    <span className="text-rose-600/80" aria-hidden="true">/</span>
-                  </React.Fragment>
-                );
-              })}
+        <div className="mx-auto flex w-full max-w-7xl items-center px-4 pb-16 pt-14 sm:px-6 sm:pb-20 sm:pt-20 lg:px-8">
+          <div className="w-full min-w-0 max-w-2xl">
+            <p className="mb-5 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.34em] text-zinc-200 sm:text-xs">
+              <span className="h-px w-8 bg-rose-500" />
+              <span>VYRO&nbsp; / &nbsp;FASHION</span>
+            </p>
+            <h1 id="home-hero-title" className="w-full min-w-0 max-w-xl break-words [overflow-wrap:anywhere] font-display text-[clamp(2.7rem,11vw,4.1rem)] font-black uppercase leading-[0.9] tracking-[-0.075em] text-white drop-shadow-[0_8px_28px_rgba(0,0,0,.55)] sm:text-7xl lg:text-[6.5rem]">
+              {t('hero.titleLead')}<br />
+              <span className="bg-gradient-to-r from-rose-400 via-rose-600 to-red-500 bg-clip-text text-transparent">{t('hero.titleAccent')}</span>
+            </h1>
+            <p className="mt-6 max-w-md text-sm leading-relaxed text-zinc-200 drop-shadow sm:text-lg">
+              {t('hero.subtitle')}
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3 sm:mt-9">
+              <button
+                type="button"
+                onClick={onShopCollection}
+                className="group inline-flex min-h-12 items-center gap-3 rounded-full bg-gradient-to-r from-rose-600 to-red-600 px-6 text-sm font-bold text-white shadow-[0_0_32px_rgba(225,29,72,.35)] transition hover:-translate-y-0.5 hover:from-rose-500 hover:to-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 sm:px-7"
+              >
+                {t('hero.shop')}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+              </button>
+              <a
+                href="#home-products-title"
+                className="inline-flex min-h-12 items-center gap-2 rounded-full border border-white/35 bg-black/30 px-6 text-sm font-semibold text-white backdrop-blur-sm transition hover:border-white/70 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              >
+                {t('hero.explore')}
+              </a>
             </div>
-          ))}
+
+            <div className="mt-12 grid max-w-lg grid-cols-3 gap-3 border-t border-white/15 pt-5 sm:mt-16 sm:gap-6 sm:pt-6">
+              {TRUST_ITEMS.map(({ icon: Icon, title }) => (
+                <div key={title} className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-zinc-200 sm:gap-3 sm:text-xs">
+                  <Icon className="h-4 w-4 shrink-0 text-rose-400 sm:h-5 sm:w-5" aria-hidden="true" />
+                  <span>{t(title)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
-      </div>
+
+        <a href="#shop" className="absolute bottom-7 right-5 hidden items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-white/80 transition hover:text-white md:inline-flex lg:right-10">
+          <ArrowDown className="h-4 w-4 text-rose-400" aria-hidden="true" />
+          {t('hero.scroll')}
+        </a>
+      </section>
+      <div aria-hidden="true" className="h-px w-full bg-gradient-to-r from-transparent via-rose-500/70 to-transparent" />
     </>
   );
 };

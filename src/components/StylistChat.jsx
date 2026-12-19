@@ -58,7 +58,8 @@ export default function StylistChat() {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ history: priorHistory, message }),
+        body: JSON.stringify({ history: priorHistory, message, locale }),
+        signal: AbortSignal.timeout(25000),
       })
       const body = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(body.error || 'We could not reach the stylist. Please try again.')
@@ -72,7 +73,7 @@ export default function StylistChat() {
         ...priorHistory,
         { role: 'user', parts: [{ text: message }] },
         { role: 'model', parts: [{ text: body.reply }] },
-      ].slice(-20))
+      ].slice(-8))
     } catch (sendError) {
       setError(sendError.message || 'Connection problem. Make sure the chat server is running.')
       setFailedMessage(message)
@@ -91,7 +92,7 @@ export default function StylistChat() {
   }
 
   return (
-    <div className="fixed bottom-20 right-4 z-[60] flex flex-col items-end gap-3 md:bottom-6 sm:right-6" dir={locale === 'ary' || locale === 'ar' ? 'rtl' : 'ltr'}>
+    <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] right-3 z-[60] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-3 sm:right-6 md:bottom-6" dir={locale === 'ary' || locale === 'ar' ? 'rtl' : 'ltr'}>
       {open && (
         <section
           role="dialog"
@@ -220,10 +221,10 @@ export default function StylistChat() {
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
         aria-label={open ? t('chat.close') : t('chat.open')}
-        className="inline-flex h-14 items-center gap-2.5 rounded-full bg-rose-600 px-5 text-sm font-bold text-white shadow-[0_8px_30px_rgba(225,29,72,0.35)] transition-all hover:-translate-y-0.5 hover:bg-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#06070B]"
+        className="inline-flex h-12 max-w-full items-center gap-2 rounded-full bg-rose-600 px-3.5 text-xs font-bold text-white shadow-[0_8px_30px_rgba(225,29,72,0.35)] transition-all hover:-translate-y-0.5 hover:bg-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#06070B] sm:h-14 sm:gap-2.5 sm:px-5 sm:text-sm"
       >
         {open ? <X className="h-5 w-5" aria-hidden="true" /> : <MessageCircle className="h-5 w-5" aria-hidden="true" />}
-        <span>{t('chat.title')}</span>
+        <span className="max-w-[calc(100vw-5.5rem)] truncate sm:max-w-none">{t('chat.title')}</span>
       </button>
     </div>
   )

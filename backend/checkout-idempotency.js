@@ -66,7 +66,18 @@ async function completeCheckout(connection, claim, orderId) {
     'UPDATE checkout_idempotency SET order_id=?,claim_token=NULL WHERE scope_hash=? AND key_hash=? AND payload_hash=? AND claim_token=? AND order_id IS NULL',
     [id, claim.scopeHash, claim.keyHash, claim.payloadHash, claim.claimToken],
   );
-  if (Number(result.affectedRows) !== 1) throw new CheckoutIdempotencyError('Could not finalize the checkout attempt. The order was rolled back.', 500);
+  if (Number(result?.affectedRows) === 1) return;
+
+  // Some MySQL-compatible HTTP adapters can report an absent/zero affected-row
+  // count for a successful UPDATE. Verify the durable state in this transaction
+  // before deciding to roll back the order and its stock changes.
+  const [rows] = await connection.execute(
+    'SELECT payload_hash,claim_token,order_id FROM checkout_idempotency WHERE scope_hash=? AND key_hash=? FOR UPDATE',
+    [claim.scopeHash, claim.keyHash],
+  );
+  const row = rows[0];
+  if (row && row.payload_hash === claim.payloadHash && row.claim_token == null && Number(row.order_id) === id) return;
+  throw new CheckoutIdempotencyError('Could not finalize the checkout attempt. The order was rolled back.', 500);
 }
 
 async function runIdempotentCheckout(connection, claim, createOrder, loadOrder) {

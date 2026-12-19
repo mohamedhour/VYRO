@@ -12,7 +12,6 @@ interface NavbarProps {
   showWishlistOnly: boolean;
   onToggleWishlistFilter: () => void;
   onOpenCart: () => void;
-  onOpenFitStudio: () => void;
   onTrackOrder: () => void;
   onOpenAccount: () => void;
   accountName?: string;
@@ -21,7 +20,6 @@ interface NavbarProps {
 const NAV_LINKS = [
   { id: 'home', key: 'nav.home', href: '/' },
   { id: 'shop', key: 'nav.shop', href: '/shop' },
-  { id: 'try-on', key: 'nav.fit', href: '#try-on' },
   { id: 'about', key: 'nav.about', href: '/#about' },
 ];
 
@@ -34,7 +32,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   showWishlistOnly,
   onToggleWishlistFilter,
   onOpenCart,
-  onOpenFitStudio,
   onTrackOrder,
   onOpenAccount,
   accountName,
@@ -59,11 +56,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     href: string
   ) => {
     setMobileMenuOpen(false);
-    if (id === 'try-on') {
-      e.preventDefault();
-      onOpenFitStudio();
-      return;
-    }
     if (id === 'home' || id === 'shop' || id === 'about') {
       e.preventDefault();
       if (id === 'home' || id === 'shop') {

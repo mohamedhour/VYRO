@@ -9,6 +9,10 @@ const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const promoRules = require('./promoRules.cjs');
+const { DEFAULT_DROP_CAMPAIGN, normalizeDropCampaign, validateDropCampaign } = require('./drop-campaign.cjs');
+const { OrderArchiveError, archiveCancelledOrder, restoreArchivedOrder } = require('./order-archive.cjs');
+const { authVersionMatches, isOwnedProfileImageKey, normalizeProfileEmail, validatePassword, validateProfileName } = require('./admin-profile.cjs');
+const { DEFAULT_WHATSAPP_NUMBER, normalizeWhatsAppNumber } = require('./store-contact.cjs');
 let connectTidb;
 const bcrypt = require('bcryptjs');
 
@@ -119,6 +123,8 @@ const localDataRoot = process.env.CLOUDFLARE_WORKER === 'true' ? '/tmp/vyro' : _
 const privatePhotos = path.join(localDataRoot, 'private', 'tryon-photos');
 const productPhotos = path.join(localDataRoot, 'public', 'uploads', 'products');
 const statuses = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
+const dropCampaignStateKey = 'public-drop-campaign';
+const storeWhatsAppStateKey = 'store-whatsapp-number';
 class RequestValidationError extends Error {}
 
 if (!secret || secret.length < 32) {
@@ -141,12 +147,18 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: '12mb', type: ['application/json', 'application/*+json'] }));
+// API responses contain account/session-specific data. Keep browsers and
+// intermediary caches from replaying conditional 304 responses for sessions.
+app.use('/api', (_req, res, next) => {
+  res.set({ 'Cache-Control': 'private, no-store, max-age=0', 'Pragma': 'no-cache' });
+  next();
+});
 
 const cookieName = 'vyro_session';
 function b64(value) { return Buffer.from(value).toString('base64url'); }
 function sign(value) { return crypto.createHmac('sha256', secret).update(value).digest('base64url'); }
-function newSession(userId = null) {
-  const session = { userId, csrf: crypto.randomBytes(32).toString('hex'), exp: Date.now() + 7 * 86400000 };
+function newSession(userId = null, authVersion = 0) {
+  const session = { userId, authVersion: Number(authVersion) || 0, csrf: crypto.randomBytes(32).toString('hex'), exp: Date.now() + 7 * 86400000 };
   const payload = b64(JSON.stringify(session));
   return { token: `${payload}.${sign(payload)}`, session };
 }
@@ -160,8 +172,8 @@ function getSession(req) {
   if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return null;
   try { const session = JSON.parse(Buffer.from(payload, 'base64url').toString()); return session.exp > Date.now() ? session : null; } catch { return null; }
 }
-function setSession(res, userId = null) {
-  const created = newSession(userId);
+function setSession(res, userId = null, authVersion = 0) {
+  const created = newSession(userId, authVersion);
   res.cookie(cookieName, created.token, { httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/', maxAge: 7 * 86400000 });
   return created.session;
 }
@@ -187,9 +199,33 @@ async function verifyPassword(password, stored) {
   const [, n, r, p, salt, expected] = parts;
   try { const actual = await new Promise((resolve, reject) => crypto.scrypt(password, Buffer.from(salt, 'hex'), Buffer.from(expected, 'hex').length, { N: Number(n), r: Number(r), p: Number(p) }, (error, value) => error ? reject(error) : resolve(value))); return safeEqual(actual, Buffer.from(expected, 'hex')); } catch { return false; }
 }
-function requireUser(req, res, next) { const s = req.vyroSession || getSession(req); if (!s?.userId) return fail(res, 'Please sign in to continue.', 401); req.userId = Number(s.userId); req.vyroSession = s; next(); }
+async function requireUser(req, res, next) {
+  const session = req.vyroSession || getSession(req);
+  const userId = Number(session?.userId);
+  if (!Number.isSafeInteger(userId) || userId < 1) return fail(res, 'Please sign in to continue.', 401);
+  try {
+    const [rows] = await pool.execute('SELECT id, auth_version FROM users WHERE id=? LIMIT 1', [userId]);
+    if (!rows[0] || !authVersionMatches(session, rows[0].auth_version)) {
+      res.clearCookie(cookieName, { httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/' });
+      return fail(res, 'Your session has expired. Sign in again.', 401);
+    }
+    req.userId = userId;
+    req.vyroSession = session;
+    req.vyroAuthUser = rows[0];
+    return next();
+  } catch (error) { return next(error); }
+}
 async function requireAdmin(req, res, next) {
-  try { const [rows] = await pool.execute('SELECT id, full_name, email, is_admin FROM users WHERE id=? LIMIT 1', [req.userId]); if (!rows[0]?.is_admin) return fail(res, 'Administrator access required.', 403); req.admin = rows[0]; next(); }
+  try {
+    const [rows] = await pool.execute('SELECT id, full_name, email, is_admin, auth_version, profile_image_key, created_at, updated_at FROM users WHERE id=? LIMIT 1', [req.userId]);
+    if (!rows[0]?.is_admin) return fail(res, 'Administrator access required.', 403);
+    if (!authVersionMatches(req.vyroSession, rows[0].auth_version)) {
+      res.clearCookie(cookieName, { httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/' });
+      return fail(res, 'Your admin session has expired. Sign in again.', 401);
+    }
+    req.admin = rows[0];
+    next();
+  }
   catch (e) { next(e); }
 }
 app.use((req, res, next) => {
@@ -201,7 +237,12 @@ function method(methodName) { return (req, res, next) => req.method === methodNa
 function body(req) { return req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}; }
 function requiredFields(data, fields) { const errors = {}; for (const [key, label] of fields) if (data[key] == null || String(data[key]).trim() === '') errors[key] = `${label} is required.`; return errors; }
 function emailValid(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '')); }
-function publicUser(row) { return { id: Number(row.id), fullName: row.full_name, email: row.email, isAdmin: !!row.is_admin }; }
+function publicUser(row) {
+  const avatarVersion = row.updated_at ? new Date(row.updated_at).getTime() : 0;
+  return { id: Number(row.id), fullName: row.full_name, email: row.email, isAdmin: !!row.is_admin,
+    profileImageUrl: row.is_admin && row.profile_image_key ? `/api/admin/profile-photo.php?v=${avatarVersion}` : null,
+    createdAt: row.created_at || null };
+}
 function slugify(s) { return String(s || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 function parseJson(value, fallback = []) { if (Array.isArray(value) || (value && typeof value === 'object')) return value; try { return JSON.parse(value || 'null') ?? fallback; } catch { return fallback; } }
 function isIsoDay(value) {
@@ -309,10 +350,193 @@ app.post('/api/auth/login.php', method('POST'), async (req, res) => {
   if (Object.keys(errors).length) return fail(res, 'Please correct the highlighted fields.', 422, errors);
   const [rows] = await pool.execute('SELECT * FROM users WHERE email=? LIMIT 1', [String(data.email).trim().toLowerCase()]);
   if (!rows[0] || !(await verifyPassword(data.password, rows[0].password_hash))) return fail(res, 'Incorrect email or password.', 401);
-  setSession(res, rows[0].id); return ok(res, { user: publicUser(rows[0]) });
+   setSession(res, rows[0].id, rows[0].auth_version); return ok(res, { user: publicUser(rows[0]) });
 });
 app.post('/api/auth/logout.php', method('POST'), (req,res) => { res.clearCookie(cookieName, { httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/' }); return ok(res, { message: 'Logged out.' }); });
-app.get('/api/auth/me.php', async (req,res) => { const id = req.vyroSession?.userId; if (!id) return ok(res, { user: null }); const [rows] = await pool.execute('SELECT * FROM users WHERE id=? LIMIT 1',[id]); return ok(res,{user:rows[0]?publicUser(rows[0]):null}); });
+app.get('/api/auth/me.php', async (req,res) => {
+  const session = req.vyroSession;
+  if (!session?.userId) return ok(res, { user: null });
+  const [rows] = await pool.execute('SELECT * FROM users WHERE id=? LIMIT 1', [session.userId]);
+  const user = rows[0];
+  if (!user || !authVersionMatches(session, user.auth_version)) {
+    res.clearCookie(cookieName, { httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/' });
+    return ok(res, { user: null });
+  }
+  return ok(res, { user: publicUser(user) });
+});
+
+function adminProfilePayload(row) {
+  const avatarVersion = row.updated_at ? new Date(row.updated_at).getTime() : 0;
+  return {
+    id: Number(row.id), fullName: row.full_name, email: row.email, role: 'Administrator',
+    createdAt: row.created_at || null,
+    profileImageUrl: row.profile_image_key ? `/api/admin/profile-photo.php?v=${avatarVersion}` : null,
+    lastLoginAt: null,
+    sessionSecurity: { httpOnly: true, sameSite: 'Lax', secure: secureCookie, revokeOnPasswordChange: true, otherSessionsListed: false },
+  };
+}
+
+app.get('/api/admin/profile.php', requireUser, requireAdmin, (req, res) => ok(res, { profile: adminProfilePayload(req.admin) }));
+
+async function getStoreWhatsAppNumber() {
+  const [rows] = await pool.execute('SELECT state_value FROM app_state WHERE state_key=? LIMIT 1', [storeWhatsAppStateKey]);
+  return normalizeWhatsAppNumber(rows[0]?.state_value) || DEFAULT_WHATSAPP_NUMBER;
+}
+
+app.get('/api/store/contact.php', async (_req, res) => ok(res, { whatsAppNumber: await getStoreWhatsAppNumber() }));
+app.get('/api/admin/store-whatsapp.php', requireUser, requireAdmin, async (_req, res) => ok(res, { whatsAppNumber: await getStoreWhatsAppNumber() }));
+app.post('/api/admin/store-whatsapp.php', method('POST'), requireUser, requireAdmin, async (req, res) => {
+  const whatsAppNumber = normalizeWhatsAppNumber(body(req).whatsAppNumber);
+  if (!whatsAppNumber) return fail(res, 'Enter a valid WhatsApp number with its country code.', 422, { whatsAppNumber: 'Use an international number such as +212 6 12 34 56 78.' });
+  await pool.execute(
+    'INSERT INTO app_state(state_key,state_value) VALUES(?,?) ON DUPLICATE KEY UPDATE state_value=VALUES(state_value)',
+    [storeWhatsAppStateKey, whatsAppNumber],
+  );
+  return ok(res, { whatsAppNumber, message: 'Store WhatsApp number updated.' });
+});
+
+app.get('/api/admin/access-list.php', requireUser, requireAdmin, async (_req, res) => {
+  const [rows] = await pool.execute(
+    'SELECT id,full_name,email,created_at FROM users WHERE is_admin=1 ORDER BY created_at ASC,id ASC',
+  );
+  return ok(res, { administrators: rows.map(row => ({
+    id: Number(row.id), fullName: row.full_name, email: row.email, createdAt: row.created_at,
+  })) });
+});
+
+app.post('/api/admin/access-grant.php', method('POST'), requireUser, requireAdmin, async (req, res) => {
+  const data = body(req);
+  const email = normalizeProfileEmail(data.email);
+  if (!emailValid(email) || email.length > 190) return fail(res, 'Enter a valid email for an existing VYRO account.', 422);
+  if (typeof data.currentPassword !== 'string' || !data.currentPassword || data.currentPassword.length > 128) {
+    return fail(res, 'Enter your current password to grant administrator access.', 422);
+  }
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    // Lock the current administrator set so concurrent access changes cannot
+    // race with one another. Locking the target also makes duplicate grants safe.
+    await connection.execute('SELECT id FROM users WHERE is_admin=1 ORDER BY id FOR UPDATE');
+    const [actorRows] = await connection.execute('SELECT password_hash FROM users WHERE id=? LIMIT 1', [req.userId]);
+    if (!actorRows[0] || !(await verifyPassword(data.currentPassword, actorRows[0].password_hash))) {
+      await connection.rollback();
+      return fail(res, 'Your current password is incorrect.', 401);
+    }
+
+    const [targetRows] = await connection.execute(
+      'SELECT id,is_admin FROM users WHERE email=? LIMIT 1 FOR UPDATE', [email],
+    );
+    if (!targetRows[0]) {
+      await connection.rollback();
+      return fail(res, 'No registered VYRO account matches this email. Ask them to create an account first.', 404);
+    }
+    if (Number(targetRows[0].is_admin) === 1) {
+      await connection.rollback();
+      return fail(res, 'This account already has administrator access.', 409);
+    }
+
+    await connection.execute('UPDATE users SET is_admin=1,auth_version=auth_version+1 WHERE id=? AND is_admin=0', [targetRows[0].id]);
+    await connection.commit();
+    return ok(res, { message: 'Administrator access granted. The account owner must sign in again.', administrator: { id: Number(targetRows[0].id), email } });
+  } catch (error) {
+    await connection.rollback().catch(() => {});
+    throw error;
+  } finally {
+    connection.release();
+  }
+});
+
+app.get('/api/admin/profile-photo.php', requireUser, requireAdmin, async (req, res) => {
+  const key = req.admin.profile_image_key;
+  if (!isOwnedProfileImageKey(key, req.userId)) return fail(res, 'Profile image not found.', 404);
+  const [rows] = await pool.execute('SELECT content_type, content FROM app_uploads WHERE object_key=? LIMIT 1', [key]);
+  const image = rows[0];
+  if (!image) return fail(res, 'Profile image not found.', 404);
+  const bytes = Buffer.from(image.content);
+  const detectedType = sniffImage(bytes);
+  if (!detectedType || detectedType !== image.content_type) return fail(res, 'Profile image not found.', 404);
+  res.set({ 'Content-Type': detectedType, 'Content-Length': String(bytes.length), 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store, max-age=0', 'Pragma': 'no-cache', 'Content-Disposition': 'inline; filename="vyro-admin-avatar"' });
+  return res.send(bytes);
+});
+
+app.post('/api/admin/profile-update.php', method('POST'), requireUser, requireAdmin, async (req, res) => {
+  const fullName = validateProfileName(body(req).fullName);
+  if (!fullName) return fail(res, 'Enter a display name between 2 and 150 characters.', 422);
+  await pool.execute('UPDATE users SET full_name=? WHERE id=?', [fullName, req.userId]);
+  const [rows] = await pool.execute('SELECT id,full_name,email,is_admin,profile_image_key,created_at,updated_at FROM users WHERE id=? LIMIT 1', [req.userId]);
+  return ok(res, { profile: adminProfilePayload(rows[0]), user: publicUser(rows[0]) });
+});
+
+app.post('/api/admin/profile-email.php', method('POST'), requireUser, requireAdmin, async (req, res) => {
+  // No mail delivery or verified-token flow is configured. Fail closed rather
+  // than activating an unverified login address or implying verification.
+  return fail(res, 'Email changes are unavailable until email verification is configured.', 503);
+});
+
+app.post('/api/admin/profile-password.php', method('POST'), requireUser, requireAdmin, async (req, res) => {
+  const data = body(req);
+  if (typeof data.currentPassword !== 'string' || !data.currentPassword) return fail(res, 'Enter your current password.', 422);
+  if (!validatePassword(data.newPassword)) return fail(res, 'Use 12–128 characters and include at least one letter and one number.', 422);
+  if (data.newPassword !== data.confirmPassword) return fail(res, 'The new passwords do not match.', 422);
+  const [rows] = await pool.execute('SELECT password_hash,auth_version FROM users WHERE id=? LIMIT 1', [req.userId]);
+  const account = rows[0];
+  if (!account || !(await verifyPassword(data.currentPassword, account.password_hash))) return fail(res, 'The current password is incorrect.', 401);
+  if (await verifyPassword(data.newPassword, account.password_hash)) return fail(res, 'Choose a password different from your current password.', 422);
+  const newHash = await hashPassword(data.newPassword);
+  const [result] = await pool.execute('UPDATE users SET password_hash=?,auth_version=auth_version+1 WHERE id=? AND auth_version=?', [newHash, req.userId, Number(account.auth_version || 0)]);
+  if (!result.affectedRows) return fail(res, 'Your account changed during this request. Sign in again and retry.', 409);
+  res.clearCookie(cookieName, { httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/' });
+  return ok(res, { message: 'Password updated. Sign in again to continue.', sessionsInvalidated: true });
+});
+
+app.post('/api/admin/profile-photo.php', method('POST'), requireUser, requireAdmin, async (req, res) => {
+  // Uploads remain disabled until the Worker has a verified server-side
+  // decoder/re-encoder; magic-byte checks alone do not sanitize image files.
+  return fail(res, 'Profile picture uploads are temporarily unavailable while secure image processing is configured.', 503);
+});
+
+app.delete('/api/admin/profile-photo.php', requireUser, requireAdmin, async (req, res) => {
+  const currentKey = isOwnedProfileImageKey(req.admin.profile_image_key, req.userId) ? req.admin.profile_image_key : null;
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.execute('UPDATE users SET profile_image_key=NULL WHERE id=?', [req.userId]);
+    if (currentKey) await connection.execute('DELETE FROM app_uploads WHERE object_key=?', [currentKey]);
+    await connection.commit();
+  } catch (error) {
+    try { await connection.rollback(); } catch { /* keep original error */ }
+    throw error;
+  } finally {
+    connection.release();
+  }
+  const [rows] = await pool.execute('SELECT id,full_name,email,is_admin,profile_image_key,created_at,updated_at FROM users WHERE id=? LIMIT 1', [req.userId]);
+  return ok(res, { profile: adminProfilePayload(rows[0]), user: publicUser(rows[0]) });
+});
+
+async function getDropCampaign() {
+  const [rows] = await pool.execute('SELECT state_value FROM app_state WHERE state_key=? LIMIT 1', [dropCampaignStateKey]);
+  if (!rows[0]?.state_value) return { ...DEFAULT_DROP_CAMPAIGN };
+  let saved = rows[0].state_value;
+  if (typeof saved === 'string') {
+    try { saved = JSON.parse(saved); } catch { return { ...DEFAULT_DROP_CAMPAIGN }; }
+  }
+  return normalizeDropCampaign(saved);
+}
+
+app.get('/api/campaign/drop.php', async (_req, res) => ok(res, { campaign: await getDropCampaign() }));
+app.get('/api/admin/drop-campaign.php', requireUser, requireAdmin, async (_req, res) => ok(res, { campaign: await getDropCampaign() }));
+app.post('/api/admin/drop-campaign.php', method('POST'), requireUser, requireAdmin, async (req, res) => {
+  const { campaign, errors } = validateDropCampaign(body(req));
+  if (Object.keys(errors).length) return fail(res, 'Please correct the campaign details.', 422, errors);
+  if (campaign.productIds.length) {
+    const placeholders = campaign.productIds.map(() => '?').join(',');
+    const [rows] = await pool.execute(`SELECT id FROM products WHERE id IN (${placeholders})`, campaign.productIds);
+    if (rows.length !== campaign.productIds.length) return fail(res, 'One or more selected products are no longer in the catalog.', 422, { productIds: 'Refresh the product list and choose products that still exist.' });
+  }
+  await pool.execute('INSERT INTO app_state(state_key,state_value) VALUES(?,?) ON DUPLICATE KEY UPDATE state_value=VALUES(state_value)', [dropCampaignStateKey, JSON.stringify(campaign)]);
+  return ok(res, { campaign, message: 'Drop campaign updated.' });
+});
 
 app.get('/api/categories/list.php', async (_req,res) => { const [rows] = await pool.query('SELECT id,name,slug FROM categories ORDER BY name'); return ok(res,{categories:rows}); });
 app.get('/api/products/list.php', async (req,res) => {
@@ -423,7 +647,7 @@ app.post('/api/admin/products-discard-image.php',method('POST'),requireUser,requ
  else try{await removeImage(productPhotos,filename,'products');}catch(error){if(error.code!=='ENOENT')throw error;}
  return ok(res,{message:'Unused product image removed.'});
 });
-app.get('/api/admin/orders-list.php',requireUser,requireAdmin,async(_req,res)=>{const[rows]=await pool.query('SELECT o.id,o.order_number,o.full_name,o.email,o.total,o.status,o.payment_method,o.created_at,(SELECT COALESCE(SUM(oi.quantity),0) FROM order_items oi WHERE oi.order_id=o.id) item_count FROM orders o ORDER BY o.created_at DESC');return ok(res,{orders:rows.map(r=>({id:Number(r.id),orderNumber:r.order_number,customerName:r.full_name,customerEmail:r.email,total:Number(r.total),status:r.status,placedAt:r.created_at,itemCount:Number(r.item_count),paymentMethod:r.payment_method})),statuses});});
+app.get('/api/admin/orders-list.php',requireUser,requireAdmin,async(req,res)=>{const archivedQuery=req.query.archived; if(archivedQuery!==undefined&&!['0','1','all'].includes(String(archivedQuery)))return fail(res,'Invalid archived-orders filter.',400); const archived=String(archivedQuery||'0'); const archiveFilter=archived==='all'?'':archived==='1'?' WHERE o.archived_at IS NOT NULL':' WHERE o.archived_at IS NULL'; const[rows]=await pool.query(`SELECT o.id,o.order_number,o.full_name,o.email,o.total,o.status,o.payment_method,o.created_at,o.archived_at,(SELECT COALESCE(SUM(oi.quantity),0) FROM order_items oi WHERE oi.order_id=o.id) item_count,(SELECT p.image_url FROM order_items oi LEFT JOIN products p ON p.id=oi.product_id WHERE oi.order_id=o.id ORDER BY oi.id LIMIT 1) preview_image FROM orders o${archiveFilter} ORDER BY o.created_at DESC`);return ok(res,{orders:rows.map(r=>({id:Number(r.id),orderNumber:r.order_number,customerName:r.full_name,customerEmail:r.email,total:Number(r.total),status:r.status,placedAt:r.created_at,archivedAt:r.archived_at||null,itemCount:Number(r.item_count),previewImage:r.preview_image||null,paymentMethod:r.payment_method})),statuses});});
 app.get('/api/admin/order-detail.php',requireUser,requireAdmin,async(req,res)=>{const id=Number(req.query.id);if(!Number.isInteger(id)||id<1)return fail(res,'A valid order id is required.',400);const[rows]=await pool.execute('SELECT id,order_number,full_name,email,phone,address,city,postal_code,payment_method,subtotal,shipping,promo_code,discount_amount,total,status,created_at FROM orders WHERE id=?',[id]);if(!rows[0])return fail(res,'Order not found.',404);const[items]=await pool.execute('SELECT product_id,product_name,size,color,quantity,unit_price,line_total FROM order_items WHERE order_id=? ORDER BY id',[id]);const o=rows[0];return ok(res,{order:{id:Number(o.id),orderNumber:o.order_number,customerName:o.full_name,customerEmail:o.email,phone:o.phone,address:o.address,city:o.city,postalCode:o.postal_code,paymentMethod:o.payment_method,subtotal:Number(o.subtotal),shipping:Number(o.shipping),promoCode:o.promo_code||null,discountAmount:Number(o.discount_amount||0),total:Number(o.total),status:o.status,placedAt:o.created_at,items:items.map(i=>({productId:i.product_id,name:i.product_name,size:i.size,color:i.color,quantity:Number(i.quantity),unitPrice:Number(i.unit_price),lineTotal:Number(i.line_total)}))}});});
 app.post('/api/admin/orders-update-status.php',method('POST'),requireUser,requireAdmin,async(req,res)=>{
  const{id,status}=body(req),orderId=Number(id);
@@ -455,6 +679,8 @@ app.post('/api/admin/orders-update-status.php',method('POST'),requireUser,requir
   return ok(res,{message:'Order status updated.'});
  }catch(error){try{await conn.rollback();}catch{};if(error instanceof RequestValidationError)return fail(res,error.message,409);throw error;}finally{conn.release();}
 });
+app.post('/api/admin/orders-archive.php',method('POST'),requireUser,requireAdmin,async(req,res)=>{try{const result=await archiveCancelledOrder(pool,body(req).id);return ok(res,{message:result.alreadyArchived?'Order is already archived.':'Cancelled order archived.',archivedAt:result.archivedAt});}catch(error){if(error instanceof OrderArchiveError)return fail(res,error.message,error.status);throw error;}});
+app.post('/api/admin/orders-restore.php',method('POST'),requireUser,requireAdmin,async(req,res)=>{try{await restoreArchivedOrder(pool,body(req).id);return ok(res,{message:'Cancelled order restored to the active list.'});}catch(error){if(error instanceof OrderArchiveError)return fail(res,error.message,error.status);throw error;}});
 app.get('/api/admin/customers-list.php',requireUser,requireAdmin,async(_req,res)=>{const[rows]=await pool.query("SELECT u.id,u.full_name,u.email,COUNT(o.id) order_count,COALESCE(SUM(CASE WHEN o.status!='cancelled' THEN o.total ELSE 0 END),0) total_spent FROM users u LEFT JOIN orders o ON o.user_id=u.id WHERE u.is_admin=0 GROUP BY u.id,u.full_name,u.email ORDER BY total_spent DESC");return ok(res,{customers:rows.map(r=>({id:Number(r.id),fullName:r.full_name,email:r.email,orderCount:Number(r.order_count),totalSpent:Number(r.total_spent)}))});});
 app.get('/api/admin/promo-codes.php',requireUser,requireAdmin,async(_req,res)=>{
  const [rows]=await pool.query(`SELECT p.id,p.code,p.discount_type,p.discount_value,p.max_total_uses,p.max_uses_per_customer,p.min_order_amount,p.starts_at,p.expires_at,p.is_active,p.created_at,p.updated_at,COALESCE(r.usage_count,0) usage_count,COALESCE(r.total_discount,0) total_discount
@@ -525,7 +751,53 @@ app.get('/api/admin/tryon-stats.php',requireUser,requireAdmin,async(_req,res)=>{
 async function saveImage(dataUrl, directory, maxBytes, scope='products'){const match=/^data:(image\/(?:jpeg|png|webp));base64,([\s\S]+)$/.exec(String(dataUrl));if(!match)throw new Error('That image could not be read. Please try another file.');const bytes=Buffer.from(match[2],'base64');if(bytes.length>maxBytes)throw new Error('That image is too large — please use a file under 8MB.');const type=sniffImage(bytes);if(!type||type!==match[1])throw new Error('The image content is invalid.');const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[type];const filename=crypto.randomBytes(16).toString('hex')+'.'+ext;if(process.env.CLOUDFLARE_WORKER==='true'){await pool.execute('INSERT INTO app_uploads(object_key,content_type,content) VALUES(?,?,?)',[`${scope}/${filename}`,type,bytes]);return filename;}await fs.mkdir(directory,{recursive:true});await fs.writeFile(path.join(directory,filename),bytes,{flag:'wx'});return filename;}
 async function removeImage(directory,filename,scope='products'){if(process.env.CLOUDFLARE_WORKER==='true')return pool.execute('DELETE FROM app_uploads WHERE object_key=?',[`${scope}/${filename}`]);return fs.unlink(path.join(directory,filename));}
 function sniffImage(b){if(b.length<12)return null;if(b[0]===0xff&&b[1]===0xd8&&b[2]===0xff)return'image/jpeg';if(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return'image/png';if(b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP')return'image/webp';return null;}
-app.get('/uploads/products/:filename',async(req,res,next)=>{if(process.env.CLOUDFLARE_WORKER!=='true')return next();const filename=path.basename(req.params.filename);if(!/^[a-f0-9]{32}\.(jpg|png|webp)$/.test(filename))return fail(res,'Image not found.',404);const[images]=await pool.execute('SELECT content_type,content FROM app_uploads WHERE object_key=?',[`products/${filename}`]);if(!images[0])return fail(res,'Image not found.',404);res.set({'Content-Type':images[0].content_type,'X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=31536000, immutable'});return res.send(Buffer.from(images[0].content));});
+const productImageCache = new Map();
+let productImageCacheBytes = 0;
+async function loadProductImage(filename) {
+ const key=`products/${filename}`;
+ if(productImageCache.has(key))return productImageCache.get(key);
+ // Only completed image bytes are shared between Worker requests. Keeping
+ // pending promises in isolate-global state can cross Cloudflare request
+ // contexts and cause the runtime to cancel image requests as hung.
+ const[rows]=await pool.execute('SELECT content_type,content FROM app_uploads WHERE object_key=? LIMIT 1',[key]);
+ if(!rows[0])return null;
+ const bytes=Buffer.from(rows[0].content);
+ const type=sniffImage(bytes);
+ if(!type||type!==rows[0].content_type)return null;
+ const cachedImage=productImageCache.get(key);
+ if(cachedImage)return cachedImage;
+ const image={type,bytes};
+ productImageCache.set(key,image);
+ productImageCacheBytes+=bytes.length;
+ while(productImageCacheBytes>12*1024*1024&&productImageCache.size>1){
+  const oldestKey=productImageCache.keys().next().value;
+  const oldest=productImageCache.get(oldestKey);
+  productImageCache.delete(oldestKey);
+  productImageCacheBytes-=oldest?.bytes.length||0;
+ }
+ return image;
+}
+app.get('/uploads/products/:filename',async(req,res,next)=>{
+ if(process.env.CLOUDFLARE_WORKER!=='true')return next();
+ const filename=path.basename(req.params.filename);
+ if(!/^[a-f0-9]{32}\.(jpg|png|webp)$/.test(filename))return fail(res,'Image not found.',404);
+ const headers={'X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=31536000, immutable'};
+ let edgeCache,cacheKey;
+ if(typeof caches!=='undefined'&&caches.default){
+  edgeCache=caches.default;
+  cacheKey=new Request(`${req.protocol}://${req.get('host')}${req.originalUrl}`,{method:'GET'});
+  try{
+   const cached=await edgeCache.match(cacheKey);
+   if(cached){const bytes=Buffer.from(await cached.arrayBuffer());res.set({...headers,'Content-Type':cached.headers.get('Content-Type')||'application/octet-stream','Content-Length':String(bytes.length)});return res.status(cached.status).send(bytes);}
+  }catch{/* Cache is an optimization; continue to the source of truth. */}
+ }
+ const image=await loadProductImage(filename);
+ if(!image)return fail(res,'Image not found.',404);
+ const responseHeaders={...headers,'Content-Type':image.type,'Content-Length':String(image.bytes.length)};
+ if(edgeCache&&cacheKey){try{await edgeCache.put(cacheKey,new Response(image.bytes,{status:200,headers:responseHeaders}));}catch{/* A cache write failure must not break image delivery. */}}
+ res.set(responseHeaders);
+ return res.send(image.bytes);
+});
 if(process.env.CLOUDFLARE_WORKER!=='true')app.use('/uploads/products',express.static(productPhotos,{fallthrough:false, dotfiles:'deny', setHeaders(res){res.setHeader('X-Content-Type-Options','nosniff');}}));
 app.use((req,res)=>fail(res,'Not found.',404));
 app.use((err,req,res,_next)=>{const invalidJson=err instanceof SyntaxError&&'body'in err;const status=invalidJson?400:(Number(err.statusCode||err.status)>=400?Number(err.statusCode||err.status):500);const detail=err?.details?.message||err?.details?.code;console.error(`[VYRO API] ${err?.name||'Error'}: ${err?.message||String(err)}; status=${err?.status||err?.statusCode||status}; code=${err?.code||'n/a'}${detail?`; detail=${detail}`:''}`);if(res.headersSent)return;return fail(res,invalidJson?'Request body must be valid JSON.':(debug?err.message:'Something went wrong. Please try again.'),status);});

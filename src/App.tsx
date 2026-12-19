@@ -21,11 +21,12 @@ import { HomeProductTicker } from './components/HomeProductTicker';
 import { Footer } from './components/Footer';
 import type { CartItem } from './components/CartDrawer';
 import { LocaleProvider } from './context/LocaleContext';
+import { useLocale } from './context/locale';
+import { StoreContactProvider } from './context/StoreContactContext';
 import { readTrackedOrders, TrackedOrder, writeTrackedOrder } from './lib/orderTracking';
 import { CustomerSession, logoutCustomer, readCustomerSession, refreshCustomerSession, saveCustomerSession } from './lib/customerAuth';
 
 const ProductDetailModal = lazy(() => import('./components/ProductDetailModal').then((module) => ({ default: module.ProductDetailModal })));
-const VyroFitFlow = lazy(() => import('./components/VyroFitFlow'));
 const CartDrawer = lazy(() => import('./components/CartDrawer').then((module) => ({ default: module.CartDrawer })));
 const StylistChat = lazy(() => import('./components/StylistChat'));
 const OrderTrackingModal = lazy(() => import('./components/OrderTrackingModal').then((module) => ({ default: module.OrderTrackingModal })));
@@ -36,7 +37,7 @@ export function App() {
   return (
     <BrowserRouter>
       <LocaleProvider>
-        <AppRoute />
+        <StoreContactProvider><AppRoute /></StoreContactProvider>
       </LocaleProvider>
     </BrowserRouter>
   );
@@ -44,6 +45,34 @@ export function App() {
 
 function AppRoute() {
   const location = useLocation();
+  const { locale } = useLocale();
+  useEffect(() => {
+    const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
+    const isShop = location.pathname === '/shop';
+    const titles = {
+      en: isAdmin ? 'Admin Dashboard | VYRO Fashion' : isShop ? 'Shop VYRO Fashion | Kids Streetwear' : 'VYRO Fashion | Premium Kids Streetwear',
+      fr: isAdmin ? 'Administration | VYRO Fashion' : isShop ? 'Boutique VYRO Fashion | Streetwear enfant' : 'VYRO Fashion | Streetwear premium pour enfants',
+      ar: isAdmin ? 'لوحة الإدارة | VYRO Fashion' : isShop ? 'تسوق VYRO Fashion | ملابس أطفال' : 'VYRO Fashion | أزياء أطفال عصرية',
+    };
+    const descriptions = {
+      en: 'Discover VYRO Fashion: premium kids streetwear, selected pieces, and delivery across Morocco.',
+      fr: 'Découvrez VYRO Fashion : streetwear premium pour enfants, pièces sélectionnées et livraison au Maroc.',
+      ar: 'اكتشف VYRO Fashion: أزياء أطفال عصرية وقطع مختارة مع التوصيل في المغرب.',
+    };
+    document.title = titles[locale === 'fr' ? 'fr' : locale === 'ar' || locale === 'ary' ? 'ar' : 'en'];
+    const activeLanguage = locale === 'fr' ? 'fr' : locale === 'ar' || locale === 'ary' ? 'ar' : 'en';
+    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const pageDescription = isAdmin ? 'Private VYRO store administration.' : descriptions[activeLanguage];
+    description?.setAttribute('content', pageDescription);
+    document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.setAttribute('content', document.title);
+    document.querySelector<HTMLMetaElement>('meta[property="og:description"]')?.setAttribute('content', pageDescription);
+    const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    robots?.setAttribute('content', isAdmin ? 'noindex,nofollow' : 'index,follow');
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const canonicalUrl = `https://vyro-fashion.hoursimo69.workers.dev${isShop ? '/shop' : '/'}`;
+    canonical?.setAttribute('href', canonicalUrl);
+    document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.setAttribute('content', canonicalUrl);
+  }, [location.pathname, locale]);
   if (location.pathname === '/admin' || location.pathname.startsWith('/admin/')) {
     return <Suspense fallback={<div className="min-h-screen bg-[#08090c]" aria-label="Loading admin dashboard" />}><AdminDashboard /></Suspense>;
   }
@@ -69,7 +98,6 @@ function StorefrontApp() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [cartHasOpened, setCartHasOpened] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [isFitStudioOpen, setIsFitStudioOpen] = useState(false);
   const [isOrderTrackingOpen, setIsOrderTrackingOpen] = useState(false);
   const [trackedOrders, setTrackedOrders] = useState<TrackedOrder[]>(() => readTrackedOrders());
   const [customerSession, setCustomerSession] = useState<CustomerSession | null>(() => readCustomerSession());
@@ -112,8 +140,11 @@ function StorefrontApp() {
   useEffect(() => {
     if (staticDemo) return;
     let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 12000);
     fetch(`${API_BASE}/api/products/list.php`, {
       headers: { Accept: 'application/json' },
+      signal: controller.signal,
     })
       .then((response) => {
         if (!response.ok) throw new Error('Could not load products from the server.');
@@ -129,12 +160,19 @@ function StorefrontApp() {
       })
       .catch(() => {
         if (!cancelled) {
-          setApiNotice('Database products are unavailable right now. Showing the sample catalog until the server is reachable.');
+          setApiNotice(controller.signal.aborted
+            ? 'The store is taking longer than usual to respond. Please refresh to try again.'
+            : 'Database products are unavailable right now. Showing the sample catalog until the server is reachable.');
         }
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
       });
 
     return () => {
       cancelled = true;
+      controller.abort();
+      window.clearTimeout(timeoutId);
     };
   }, [staticDemo]);
 
@@ -211,17 +249,6 @@ function StorefrontApp() {
     });
   };
 
-  const handleAddLookToCart = (
-    lookItems: { product: Product; size: KidSize }[]
-  ) => {
-    lookItems.forEach(({ product, size }) => {
-      const resolvedSize = product.sizes.includes(size) ? size : product.sizes[0];
-      handleAddToCart(product, resolvedSize, product.colors[0]?.name);
-    });
-    setIsFitStudioOpen(false);
-    openCart();
-  };
-
   const handleUpdateQuantity = (itemId: string, delta: number) => {
     setCartItems((prev) =>
       prev
@@ -268,7 +295,6 @@ function StorefrontApp() {
           navigate('/shop');
         }}
         onOpenCart={openCart}
-        onOpenFitStudio={() => setIsFitStudioOpen(true)}
         onTrackOrder={() => setIsOrderTrackingOpen(true)}
         onOpenAccount={() => setIsAccountOpen(true)}
         accountName={customerSession?.profile.fullName.split(' ')[0]}
@@ -298,14 +324,13 @@ function StorefrontApp() {
           <>
             <HeroSection
               onShopCollection={handleShopCollection}
-              onOpenFitStudio={() => setIsFitStudioOpen(true)}
             />
             <HomeProductTicker
               products={products}
               onSelectProduct={(product) => setSelectedProduct(product)}
               onViewShop={handleShopCollection}
             />
-            <BrandStorySection onOpenFitStudio={() => setIsFitStudioOpen(true)} />
+            <BrandStorySection />
           </>
         )}
       </main>
@@ -315,7 +340,6 @@ function StorefrontApp() {
           setSelectedCategory(category);
           navigate('/shop');
         }}
-        onOpenFitStudio={() => setIsFitStudioOpen(true)}
         categories={categoryOptions}
       />
 
@@ -331,18 +355,7 @@ function StorefrontApp() {
         onAddToCart={handleAddToCart}
       /></Suspense>}
 
-      {/* Interactive VYRO Fit Studio Modal */}
-      {isFitStudioOpen && (
-        <Suspense fallback={<div role="status" className="fixed inset-0 z-[90] grid place-items-center bg-black/80 text-sm text-white/70">Loading VYRO FIT…</div>}>
-        <VyroFitFlow
-          products={products}
-          onClose={() => setIsFitStudioOpen(false)}
-          onAddLookToCart={handleAddLookToCart}
-        />
-        </Suspense>
-      )}
-
-      {!staticDemo && !isFitStudioOpen && !isCartOpen && !selectedProduct && <Suspense fallback={null}><StylistChat /></Suspense>}
+      {!staticDemo && !isCartOpen && !selectedProduct && <Suspense fallback={null}><StylistChat /></Suspense>}
 
       {/* Slide-Over Cart & Morocco Checkout Drawer */}
       {cartHasOpened && <Suspense fallback={null}><CartDrawer

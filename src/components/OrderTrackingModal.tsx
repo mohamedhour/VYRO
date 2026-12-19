@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Clock3, MapPin, PackageCheck, Truck, X } from 'lucide-react';
 import { estimatedDelivery, ORDER_STAGES, orderStageIndex, TrackedOrder } from '../lib/orderTracking';
+import { useLocale } from '../context/locale';
+import { whatsAppSupportUrl } from '../lib/whatsapp';
+import { useStoreContact } from '../context/useStoreContact';
 
 interface OrderTrackingModalProps {
   orders: TrackedOrder[];
@@ -10,6 +13,8 @@ interface OrderTrackingModalProps {
 const STAGE_ICONS = [Check, PackageCheck, Truck, Check];
 
 export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({ orders, onClose }) => {
+  const { locale, t } = useLocale();
+  const { whatsAppNumber } = useStoreContact();
   const [orderId, setOrderId] = useState('');
   const [lookupId, setLookupId] = useState('');
   const [now, setNow] = useState(() => Date.now());
@@ -73,7 +78,7 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({ orders, 
                   </li>;
                 })}
               </ol>
-              <p className="mt-4 border-t border-white/[0.08] pt-3 text-[11px] leading-relaxed text-zinc-500">Tracking updates are based on the order time saved in this browser session.</p>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-3"><p className="text-[11px] leading-relaxed text-zinc-500">Estimated progress is based on the order time saved in this browser session.</p><a href={whatsAppSupportUrl(locale, order.id, whatsAppNumber)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-rose-500/25 px-3 text-xs font-semibold text-rose-300 transition hover:border-rose-400/50 hover:text-white">{t('footer.contact')}</a></div>
             </div>
           )}
           {!lookupId && !orders.length && <p className="text-sm leading-relaxed text-zinc-400">Enter an order ID created during this session. Orders from previous sessions need a connected order tracking service.</p>}

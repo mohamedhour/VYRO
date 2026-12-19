@@ -2,17 +2,62 @@ import { HERO_IMAGE_URL, PRODUCTS } from '../data/catalog'
 
 const COLOR_SWATCHES = {
   black: '#171717',
+  noir: '#171717',
   white: '#f8fafc',
+  blanc: '#f8fafc',
   cream: '#f5ebdd',
+  creme: '#f5ebdd',
   blue: '#2563eb',
+  bleu: '#2563eb',
   navy: '#1e3a8a',
   red: '#e11d48',
+  rouge: '#e11d48',
+  crimson: '#e11d48',
   green: '#15803d',
+  vert: '#15803d',
   olive: '#4d5b2b',
   grey: '#71717a',
   gray: '#71717a',
+  gris: '#71717a',
+  ash: '#71717a',
+  charcoal: '#2e2e31',
+  obsidian: '#17191f',
   brown: '#8b5e3c',
+  marron: '#8b5e3c',
   beige: '#d6c2a1',
+  sand: '#c9b895',
+  pink: '#ec4899',
+  rose: '#ec4899',
+  yellow: '#facc15',
+  jaune: '#facc15',
+  purple: '#8b5cf6',
+  violet: '#8b5cf6',
+  orange: '#f97316',
+}
+
+const HEX_COLOR_PATTERN = /^#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i
+
+function normalizeColorName(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+}
+
+export function resolveProductColorHex(name, preferredHex) {
+  const explicit = typeof preferredHex === 'string' ? preferredHex.trim() : ''
+  if (HEX_COLOR_PATTERN.test(explicit)) return explicit
+
+  const normalizedName = normalizeColorName(name)
+  if (Object.hasOwn(COLOR_SWATCHES, normalizedName)) return COLOR_SWATCHES[normalizedName]
+
+  const colorTokens = normalizedName.split(/[^a-z0-9]+/).filter(Boolean)
+  for (const token of colorTokens) {
+    if (Object.hasOwn(COLOR_SWATCHES, token)) return COLOR_SWATCHES[token]
+  }
+
+  return '#27272A'
 }
 
 function parseList(value) {
@@ -63,16 +108,17 @@ export function productFromApi(item) {
   const colors = rawColors.length
     ? rawColors.map((color, index) => {
         if (typeof color === 'string') {
-          const isHex = /^#([\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i.test(color)
+          const isHex = HEX_COLOR_PATTERN.test(color)
           return {
             name: isHex ? `Color ${index + 1}` : color,
-            hex: isHex ? color : COLOR_SWATCHES[color.toLowerCase()] || '#27272A',
+            hex: resolveProductColorHex(isHex ? '' : color, isHex ? color : undefined),
           }
         }
+        const name = color.name || color.label || `Color ${index + 1}`
         return {
-          name: color.name || color.label || `Color ${index + 1}`,
-          hex: color.hex || color.value || '#27272A',
-          imageUrl: color.imageUrl || color.image_url || undefined,
+          name,
+          hex: resolveProductColorHex(name, color.hex || color.value),
+          imageUrl: imageUrlFor({ imageUrl: color.imageUrl || color.image_url || color.image }, undefined) || undefined,
         }
       })
     : local.colors || [{ name: 'Black', hex: '#171717' }]

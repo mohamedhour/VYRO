@@ -8,7 +8,9 @@ import legacyApi from './backend/server.js'
 import promoRules from './backend/promoRules.cjs'
 import { resolveOrderIdByNumber } from './backend/order-id'
 import checkoutIdempotency from './backend/checkout-idempotency.js'
+import stylistFallback from './backend/stylist-fallback.cjs'
 const { makeCheckoutIdempotencyClaim, runIdempotentCheckout, CheckoutIdempotencyError } = checkoutIdempotency
+const { buildStylistFallbackReply, isCatalogLookupQuestion } = stylistFallback
 
 const app = express()
 if (process.env.CLOUDFLARE_WORKER === 'true') app.set('trust proxy', 1)
@@ -16,7 +18,6 @@ const port = Number(process.env.PORT || process.env.CHAT_PORT || 3001)
 const productsApiBase = (process.env.DATABASE_API_URL || (process.env.NODE_ENV === 'production' ? `http://127.0.0.1:${port}` : process.env.VITE_API_BASE_URL || 'http://localhost:8000')).replace(/\/+$/, '')
 const modelName = 'gemini-3.8-flash'
 const tryOnModelName = 'gemini-3.1-flash-image'
-const fallbackModelNames = ['gemini-3.7-flash', 'gemini-3.6-flash']
 const maxMessageLength = 2000
 const customerStoreFile = path.resolve(process.cwd(), 'data', 'customer-accounts.json')
 let customerStoreQueue: Promise<unknown> = Promise.resolve()
@@ -180,7 +181,7 @@ function authenticatedAccount(request: Request, store: CustomerStore) {
 app.use(express.json({ limit: '18mb' }))
 
 const baseInstructions = `You are the VYRO Fashion Stylist, the official shopping assistant for VYRO Kids Fashion in Morocco.
-Always reply in English. Help parents choose children's clothing, coordinate outfits, and find suitable sizes using each product's available sizes.
+Reply in the customer's language (English, French, Modern Standard Arabic, or Moroccan Darija). Help parents choose children's clothing, coordinate outfits, and find suitable sizes using each product's available sizes.
 Use the supplied catalog data for product names, colors, sizes, prices, and stock. Never invent a product, price, or stock status. If information is missing, say so clearly and suggest contacting the store team.
 For sizing advice, ask for the child's age and height when useful. Make clear that recommendations are approximate when an exact size chart is unavailable.
 Cash on delivery is available throughout Morocco. Do not promise delivery times or return policies unless they appear in the store data.
@@ -196,7 +197,7 @@ function getAI() {
   ai ??= new GoogleGenAI({
     apiKey,
     httpOptions: {
-      timeout: 120000,
+      timeout: 20000,
       retryOptions: { attempts: 1 },
     },
   })
@@ -208,28 +209,42 @@ function toText(value: unknown, fallback = '') {
 }
 
 async function loadCatalogContext() {
-  const response = await fetch(`${productsApiBase}/api/products/list.php`, {
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(5000),
-  })
-  if (!response.ok) throw new Error(`Products API returned ${response.status}`)
-
-  const body = await response.json() as { products?: unknown[]; data?: { products?: unknown[] } }
-  const rows = Array.isArray(body.products) ? body.products : body.data?.products
+  let rows: unknown[]
+  if (process.env.CLOUDFLARE_WORKER === 'true') {
+    const [databaseRows] = await cloudStatePool().execute(
+      'SELECT p.name,p.description,p.price_value,p.sizes,p.colors,p.stock,c.name AS category_name FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.is_new DESC,p.rating DESC LIMIT 100',
+    ) as [Record<string, unknown>[], unknown]
+    rows = databaseRows
+  } else {
+    const response = await fetch(`${productsApiBase}/api/products/list.php`, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!response.ok) throw new Error(`Products API returned ${response.status}`)
+    const body = await response.json() as { products?: unknown[]; data?: { products?: unknown[] } }
+    rows = Array.isArray(body.products) ? body.products : body.data?.products ?? []
+  }
   if (!Array.isArray(rows)) throw new Error('Products API response was invalid')
 
-  return rows.slice(0, 100).map((value) => {
+  return rows.slice(0, 40).map((value) => {
     const product = value as Record<string, unknown>
-    const price = product.price ?? product.priceValue ?? product.price_value
+    const price = product.priceValue ?? product.price_value ?? product.price
     const stock = Number(product.stock)
+    const parseArray = (input: unknown) => {
+      if (Array.isArray(input)) return input
+      if (typeof input !== 'string') return []
+      try { const parsed = JSON.parse(input); return Array.isArray(parsed) ? parsed : [] } catch { return input.split(',').map((item) => item.trim()).filter(Boolean) }
+    }
     return {
       name: toText(product.name, 'Unnamed product'),
       category: toText(product.category_name) || toText(product.category, 'Other'),
       price: typeof price === 'number' ? `MAD ${price}` : toText(price, 'Price not listed'),
-      sizes: Array.isArray(product.sizes) ? product.sizes : toText(product.sizes, 'Not listed'),
-      colors: Array.isArray(product.colors) ? product.colors : toText(product.colors, 'Not listed'),
+      priceValue: Number(typeof price === 'string' ? price.replace(/[^\d.]/g, '') : price) || 0,
+      sizes: parseArray(product.sizes),
+      colors: parseArray(product.colors),
+      stock: Number.isFinite(stock) ? stock : 0,
       availability: Number.isFinite(stock) ? (stock > 0 ? `In stock (${stock})` : 'Out of stock') : 'Not listed',
-      description: toText(product.description).slice(0, 300),
+      description: toText(product.description).slice(0, 160),
     }
   })
 }
@@ -252,7 +267,7 @@ function normalizeHistory(value: unknown) {
     else normalized.push({ role, parts: [{ text }] })
   }
 
-  const recent = normalized.slice(-20)
+  const recent = normalized.slice(-8)
   if (recent[0]?.role === 'model') recent.shift()
   if (recent[recent.length - 1]?.role === 'user') recent.pop()
   return recent
@@ -271,7 +286,7 @@ function createChat(client: GoogleGenAI, model: string, history: ReturnType<type
     config: {
       systemInstruction,
       thinkingConfig: { thinkingLevel: 'low' },
-      maxOutputTokens: 512,
+      maxOutputTokens: 320,
     },
   })
 }
@@ -520,7 +535,9 @@ app.post('/api/orders/confirm', async (request: Request, response: Response) => 
 app.post('/api/tryon/generate', async (request: Request, response: Response) => {
   const client = getAI()
   if (!client) {
-    response.status(503).json({ error: 'VYRO Fit image generation needs GEMINI_API_KEY in .env. Add the key and restart the app.' })
+    response.status(503).json({ error: process.env.CLOUDFLARE_WORKER === 'true'
+      ? 'VYRO Fit image generation is not configured on this deployment. Configure the GEMINI_API_KEY Worker secret to enable image previews.'
+      : 'VYRO Fit image generation needs GEMINI_API_KEY in .env. Add the key and restart the app.' })
     return
   }
 
@@ -653,43 +670,39 @@ app.post('/api/chat', async (request: Request, response: Response) => {
   }
 
   const client = getAI()
-  if (!client) {
-    response.status(503).json({ error: 'The Gemini key is not configured. Add GEMINI_API_KEY to .env and restart the app.' })
-    return
-  }
-
+  const locale = ['fr', 'ar', 'ary'].includes(request.body?.locale) ? request.body.locale as string : 'en'
+  let catalog: Awaited<ReturnType<typeof loadCatalogContext>> | null = null
   let catalogInstruction = 'The catalog is temporarily unavailable. Do not guess products or prices; ask the customer to try again later.'
   try {
-    const catalog = await loadCatalogContext()
+    catalog = await loadCatalogContext()
     catalogInstruction = `Current catalog from the store database (authoritative product, price, and availability data):\n${JSON.stringify(catalog)}`
   } catch (error) {
     console.warn('Could not load VYRO product catalog for chat:', error)
   }
 
+  // Product facts come directly from the current catalog and do not need an
+  // extra model round-trip. Keep Gemini for styling and open-ended advice.
+  if (catalog && isCatalogLookupQuestion(message)) {
+    response.json({ reply: buildStylistFallbackReply(message, catalog, locale), mode: 'catalog' })
+    return
+  }
+
+  if (!client) {
+    if (!catalog) {
+      response.status(503).json({ error: 'The VYRO stylist is temporarily unavailable because the live product catalog could not be loaded.' })
+      return
+    }
+    response.json({ reply: buildStylistFallbackReply(message, catalog, locale), mode: 'catalog' })
+    return
+  }
+
   try {
     const history = normalizeHistory(request.body?.history)
-    const systemInstruction = `${baseInstructions}\n\n${catalogInstruction}`
-    const modelsToTry = [modelName, ...fallbackModelNames]
-    let responseModel = modelName
-    let result: Awaited<ReturnType<ReturnType<typeof client.chats.create>['sendMessage']>> | undefined
-    let lastOverloadError: unknown
-
-    for (const candidateModel of modelsToTry) {
-      try {
-        result = await createChat(client, candidateModel, history, systemInstruction).sendMessage({ message })
-        responseModel = candidateModel
-        break
-      } catch (modelError) {
-        if (![429, 503].includes(statusFromError(modelError) ?? 0)) throw modelError
-        lastOverloadError = modelError
-        console.warn(`${candidateModel} is busy.`)
-      }
-    }
-
-    if (!result) throw lastOverloadError || new Error('All Gemini models are unavailable.')
+    const systemInstruction = `${baseInstructions}\nRespond in locale: ${locale}.\n\n${catalogInstruction}`
+    const result = await createChat(client, modelName, history, systemInstruction).sendMessage({ message })
 
     lastGeminiError = null
-    response.json({ reply: result.text || 'Sorry, I could not prepare a reply. Please try asking another way.', model: responseModel })
+    response.json({ reply: result.text || 'Sorry, I could not prepare a reply. Please try asking another way.', model: modelName })
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
     const status = statusFromError(error)
@@ -701,6 +714,10 @@ app.post('/api/chat', async (request: Request, response: Response) => {
         .slice(0, 500),
     }
     console.error('Gemini stylist request failed:', lastGeminiError)
+    if (catalog) {
+      response.json({ reply: buildStylistFallbackReply(message, catalog, locale), mode: 'catalog' })
+      return
+    }
     const isBusy = status === 429 || status === 503 || status === 504
     response.status(isBusy ? 503 : 502).json({
       error: isBusy

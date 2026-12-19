@@ -9,9 +9,11 @@ const {
 } = require('./checkout-idempotency.js');
 
 class MockDatabase {
-  constructor() {
+  constructor({ reportZeroAffectedRows = false, skipIdempotencyUpdate = false } = {}) {
     this.state = { claims: new Map(), stock: 5, orders: [], movements: [] };
     this.queue = Promise.resolve();
+    this.reportZeroAffectedRows = reportZeroAffectedRows;
+    this.skipIdempotencyUpdate = skipIdempotencyUpdate;
   }
 
   connection() {
@@ -44,10 +46,11 @@ class MockDatabase {
         if (sql.startsWith('UPDATE checkout_idempotency SET order_id=')) {
           const [orderId, updateScope, updateKey, updatePayload, updateToken] = values;
           const row = working.claims.get(`${updateScope}:${updateKey}`);
+          if (database.skipIdempotencyUpdate) return [{ affectedRows: 0 }, []];
           if (!row || row.payload_hash !== updatePayload || row.claim_token !== updateToken || row.order_id !== null) return [{ affectedRows: 0 }, []];
           row.order_id = orderId;
           row.claim_token = null;
-          return [{ affectedRows: 1 }, []];
+          return [{ affectedRows: database.reportZeroAffectedRows ? 0 : 1 }, []];
         }
         throw new Error(`Unexpected mock SQL: ${sql}`);
       },
@@ -97,6 +100,27 @@ test('first checkout creates and associates one order', async () => {
   assert.equal(db.state.stock, 4);
   assert.equal(db.state.movements.length, 1);
   assert.equal([...db.state.claims.values()][0].order_id, 1);
+});
+
+test('verifies the claim after a successful update when the adapter reports zero affected rows', async () => {
+  const db = new MockDatabase({ reportZeroAffectedRows: true });
+  const result = await submit(db, claim());
+  assert.deepEqual(result, { replayed: false, value: { orderId: 1 } });
+  assert.equal(db.state.orders.length, 1);
+  assert.equal(db.state.stock, 4);
+  assert.equal([...db.state.claims.values()][0].order_id, 1);
+});
+
+test('rolls back when the idempotency claim was not finalized', async () => {
+  const db = new MockDatabase({ skipIdempotencyUpdate: true });
+  await assert.rejects(
+    submit(db, claim()),
+    (error) => error instanceof CheckoutIdempotencyError && /order was rolled back/.test(error.message),
+  );
+  assert.equal(db.state.claims.size, 0);
+  assert.equal(db.state.orders.length, 0);
+  assert.equal(db.state.stock, 5);
+  assert.equal(db.state.movements.length, 0);
 });
 
 test('same key and same payload returns the original order without another deduction', async () => {

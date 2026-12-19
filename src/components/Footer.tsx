@@ -2,19 +2,20 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ProductCategory } from '../data/catalog';
 import { useLocale } from '../context/locale';
+import { useStoreContact } from '../context/useStoreContact';
+import { whatsAppSupportUrl } from '../lib/whatsapp';
 
 interface FooterProps {
   onSelectCategory: (category: ProductCategory) => void;
-  onOpenFitStudio: () => void;
   categories?: string[];
 }
 
 export const Footer: React.FC<FooterProps> = ({
   onSelectCategory,
-  onOpenFitStudio,
   categories,
 }) => {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const { whatsAppNumber } = useStoreContact();
   const shopCategories = categories?.filter((category) => category !== 'All') ??
     ['Hoodies', 'Outerwear', 'Bottoms', 'Footwear', 'Accessories', 'Tees'];
   const handleCategoryJump = (cat: ProductCategory) => {
@@ -61,15 +62,6 @@ export const Footer: React.FC<FooterProps> = ({
             </h4>
             <ul className="space-y-2 text-xs sm:text-sm text-zinc-400">
               <li>
-                <button
-                  type="button"
-                  onClick={onOpenFitStudio}
-                  className="hover:text-white transition-colors"
-                >
-                  VYRO Fit Studio
-                </button>
-              </li>
-              <li>
                 <Link to="/#about" className="hover:text-white transition-colors">
                   {t('footer.standard')}
                 </Link>
@@ -90,6 +82,7 @@ export const Footer: React.FC<FooterProps> = ({
               <li>{t('footer.cod')}</li>
               <li>{t('footer.shipping')}</li>
               <li>{t('footer.exchange')}</li>
+              <li><a href={whatsAppSupportUrl(locale, undefined, whatsAppNumber)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-rose-300 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">{t('footer.contact')}</a></li>
             </ul>
           </div>
         </div>

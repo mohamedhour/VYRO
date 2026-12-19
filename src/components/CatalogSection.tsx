@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Flame, Heart, Plus, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Flame, Heart, Plus, X } from 'lucide-react';
 import {
   CATEGORIES,
   KidSize,
@@ -8,6 +8,27 @@ import {
 } from '../data/catalog';
 import { SafeImage } from './SafeImage';
 import { useLocale } from '../context/locale';
+import { API_BASE } from '../lib/apiBase';
+
+type DropCampaign = {
+  enabled: boolean;
+  kicker: string;
+  title: string;
+  subtitle: string;
+  countdownEnabled: boolean;
+  targetAt: string;
+  productIds: string[];
+};
+
+const DEFAULT_DROP_CAMPAIGN: DropCampaign = {
+  enabled: false,
+  kicker: 'VYRO FASHION · NEW DROP',
+  title: 'VYRO FW26 Cyber-Street Drop',
+  subtitle: '',
+  countdownEnabled: false,
+  targetAt: '',
+  productIds: [],
+};
 
 interface CatalogSectionProps {
   products: Product[];
@@ -45,11 +66,45 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
   const [selectedColorByProduct, setSelectedColorByProduct] = useState<Record<string, number>>({});
   const [selectedSizeByProduct, setSelectedSizeByProduct] = useState<Record<string, KidSize>>({});
   const [countdownNow, setCountdownNow] = useState(() => Date.now());
+  const [dropCampaign, setDropCampaign] = useState<DropCampaign>(DEFAULT_DROP_CAMPAIGN);
+  const dropRailRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const timer = window.setInterval(() => setCountdownNow(Date.now()), 1000);
+    const target = Date.parse(dropCampaign.targetAt);
+    if (!dropCampaign.countdownEnabled || !Number.isFinite(target) || target <= Date.now()) return undefined;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setCountdownNow(now);
+      if (now >= target) window.clearInterval(timer);
+    }, 1000);
     return () => window.clearInterval(timer);
+  }, [dropCampaign.countdownEnabled, dropCampaign.targetAt]);
+  useEffect(() => {
+    let cancelled = false;
+    void fetch(`${API_BASE}/api/campaign/drop.php`, { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : null)
+      .then((result) => {
+        const campaign = result?.success ? result.data?.campaign : null;
+        if (!cancelled && campaign && typeof campaign.title === 'string') {
+          setDropCampaign({
+            ...DEFAULT_DROP_CAMPAIGN,
+            ...campaign,
+            productIds: Array.isArray(campaign.productIds) ? campaign.productIds.map(String) : [],
+          });
+        }
+      })
+      .catch(() => { /* Keep the built-in campaign copy if the API is unavailable. */ });
+    return () => { cancelled = true; };
   }, []);
-  const dropTimeLeft = Math.max(0, new Date('2026-12-15T18:00:00+01:00').getTime() - countdownNow);
+  const dropTarget = Date.parse(dropCampaign.targetAt);
+  const hasUpcomingDrop = dropCampaign.countdownEnabled && Number.isFinite(dropTarget) && dropTarget > countdownNow;
+  const dropTimeLeft = hasUpcomingDrop ? dropTarget - countdownNow : 0;
+  const dropProducts = dropCampaign.productIds.length
+    ? products.filter((product) => dropCampaign.productIds.includes(String(product.id)))
+    : [];
+  const dropCategoryProducts = dropProducts.reduce((items, product) => {
+    if (!items.some((item) => item.category === product.category)) items.push(product);
+    return items;
+  }, [] as Product[]);
   const countdownParts = [
     ['DAYS', Math.floor(dropTimeLeft / 86_400_000)],
     ['HRS', Math.floor((dropTimeLeft % 86_400_000) / 3_600_000)],
@@ -64,22 +119,35 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_50%_0%,rgba(244,63,94,0.075),transparent_70%)]" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative mb-12 overflow-hidden border-y border-rose-500/20 bg-[radial-gradient(ellipse_at_80%_0%,rgba(225,29,72,0.18),transparent_42%),linear-gradient(115deg,#0b0d13_0%,#08090e_58%,#101016_100%)] px-5 py-6 sm:px-8 sm:py-7">
-          <div aria-hidden="true" className="absolute inset-y-0 right-0 hidden w-[38%] border-l border-white/[0.06] bg-[linear-gradient(135deg,transparent_49.7%,rgba(255,255,255,0.035)_50%,transparent_50.3%)] sm:block" />
-          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="max-w-xl">
-              <p className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.24em] text-rose-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shadow-[0_0_12px_rgba(244,63,94,0.8)]" />
-                Next Limited Drop · 15 Dec 2026
+        {dropCampaign.enabled && dropCategoryProducts.length > 0 && <section aria-label={dropCampaign.title} className="relative mb-12 overflow-hidden border-y border-rose-500/20 bg-[#070910] shadow-[0_24px_70px_rgba(0,0,0,.38)]">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_12%_0%,rgba(0,122,255,.18),transparent_45%),radial-gradient(ellipse_at_88%_100%,rgba(225,29,72,.18),transparent_42%)]" />
+          <div className="relative flex flex-wrap items-end justify-between gap-4 px-4 pb-4 pt-5 sm:px-6 sm:pb-5 sm:pt-6">
+            <div className="min-w-0">
+              <p className="inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.24em] text-rose-300 sm:text-[10px]">
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shadow-[0_0_12px_rgba(244,63,94,0.8)]" />{dropCampaign.kicker}
               </p>
-              <h2 className="mt-2 font-display text-xl font-extrabold tracking-tight text-white sm:text-2xl">VYRO FW26 Cyber-Street Drop</h2>
-              <p className="mt-2 text-xs leading-relaxed text-zinc-400 sm:text-sm">New silhouettes. Limited quantities. Morocco delivery.</p>
+              <h2 className="mt-1 font-display text-lg font-extrabold tracking-tight text-white sm:text-2xl">{dropCampaign.title}</h2>
+              {dropCampaign.subtitle && <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-zinc-400 sm:text-sm">{dropCampaign.subtitle}</p>}
             </div>
-            <div className="relative flex items-center gap-2 sm:gap-3" aria-label="Countdown to next drop">
-              {countdownParts.map(([label, value]) => <div key={label} className="min-w-[3.5rem] border-l border-rose-500/45 bg-black/25 px-2.5 py-2.5 text-center sm:min-w-[4.25rem]"><span className="font-cyber block text-sm font-bold tracking-tight text-white sm:text-base">{String(value).padStart(2, '0')}</span><span className="mt-1 block text-[9px] font-semibold tracking-[0.16em] text-zinc-500">{label}</span></div>)}
-            </div>
+            {hasUpcomingDrop && <div className="flex items-center gap-1.5 sm:gap-2" aria-label={locale === 'ar' || locale === 'ary' ? 'العد التنازلي للإطلاق' : locale === 'fr' ? 'Compte à rebours du lancement' : 'Countdown to drop launch'}>
+              {countdownParts.map(([label, value]) => <div key={label} className="min-w-10 border-l border-rose-500/45 bg-black/35 px-2 py-1.5 text-center sm:min-w-12 sm:px-2.5"><span className="font-cyber block text-xs font-bold tabular-nums text-white sm:text-sm">{String(value).padStart(2, '0')}</span><span className="mt-0.5 block text-[8px] font-semibold tracking-[0.12em] text-zinc-500">{label}</span></div>)}
+            </div>}
           </div>
-        </div>
+          <div ref={dropRailRef} className="relative flex snap-x snap-mandatory gap-1.5 overflow-x-auto scroll-smooth px-1.5 pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={locale === 'fr' ? 'Catégories du drop' : locale === 'ar' || locale === 'ary' ? 'أصناف الـDrop' : 'Drop categories'}>
+            {dropCategoryProducts.map((product) => {
+              const categoryLabel = t(`category.${product.category}`) === `category.${product.category}` ? product.category : t(`category.${product.category}`);
+              return <article key={product.category} className="group relative h-44 min-w-[78%] snap-start overflow-hidden border border-white/10 bg-[#0b101a] sm:h-52 sm:min-w-[46%] lg:h-60 lg:min-w-[32%]">
+                <SafeImage src={product.imageUrl} alt={product.name} className="absolute inset-0 h-full w-full object-cover object-center transition duration-700 group-hover:scale-[1.04]" />
+                <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,6,12,.08)_5%,rgba(3,6,12,.12)_42%,rgba(3,6,12,.88)_100%)]" />
+                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-3 sm:p-4">
+                  <div className="min-w-0"><p className="truncate text-[9px] font-bold uppercase tracking-[0.16em] text-white/70">{product.name}</p><p className="mt-1 text-[10px] font-semibold text-white/60">{new Intl.NumberFormat(locale === 'ar' || locale === 'ary' ? 'ar-MA' : locale === 'fr' ? 'fr-MA' : 'en-MA', { maximumFractionDigits: 0 }).format(product.priceMad)} MAD</p></div>
+                  <button type="button" onClick={() => { onSelectCategory(product.category); document.getElementById('catalog-products')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="inline-flex shrink-0 items-center gap-2 border border-white/20 bg-black/55 px-3 py-2 text-[10px] font-bold text-white backdrop-blur-sm transition hover:border-rose-400 hover:bg-rose-600/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 sm:px-4 sm:text-xs">{categoryLabel}<ArrowRight size={13} aria-hidden="true" /></button>
+                </div>
+              </article>;
+            })}
+          </div>
+          {dropCategoryProducts.length > 1 && <button type="button" onClick={() => dropRailRef.current?.scrollBy({ left: locale === 'ar' || locale === 'ary' ? -300 : 300, behavior: 'smooth' })} aria-label={locale === 'fr' ? 'Voir les catégories suivantes' : locale === 'ar' || locale === 'ary' ? 'عرض الأصناف التالية' : 'View more drop categories'} className="absolute right-3 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-white/40 bg-black/55 text-white shadow-lg backdrop-blur transition hover:border-rose-400 hover:bg-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 sm:right-5 sm:h-11 sm:w-11"><ArrowRight size={18} aria-hidden="true" /></button>}
+        </section>}
         {/* Section Header */}
         <div className="mb-9 flex flex-col justify-between gap-6 md:mb-10 md:flex-row md:items-end">
           <div className="relative">
@@ -178,7 +246,7 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-8 lg:gap-y-12">
+          <div id="catalog-products" className="grid scroll-mt-28 grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-8 lg:gap-y-12">
             {products.map((product, productIndex) => {
               const isSaved = wishlistIds.includes(product.id);
               const selectedColorIdx = selectedColorByProduct[product.id] ?? 0;
@@ -205,6 +273,7 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
                     >
                       <SafeImage
                         src={activeColor?.imageUrl ?? product.imageUrl}
+                        fallbackSrc={product.imageUrl}
                         alt={`${product.name}${activeColor ? ` — ${activeColor.name}` : ''}`}
                         className={`w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.045] ${
                           product.imageScale ?? ''
@@ -270,8 +339,13 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
                                 onClick={() => setSelectedColorByProduct((current) => ({ ...current, [product.id]: idx }))}
                                 aria-label={`${t('product.selectColor')} ${color.name}`}
                                 aria-pressed={selectedColorIdx === idx}
-                              className={`h-5 w-5 rounded-full border-2 transition-transform ${selectedColorIdx === idx ? 'scale-110 border-rose-500 ring-2 ring-rose-500/15 ring-offset-2 ring-offset-[#0b0e16]' : 'border-white/25 hover:border-white/60'}`}
-                                style={{ backgroundColor: color.hex }}
+                                className={`h-5 w-5 rounded-full border-2 transition-all ${selectedColorIdx === idx ? 'scale-110 border-[#0b0e16]' : 'border-white/25 hover:border-white/60'}`}
+                                style={{
+                                  backgroundColor: color.hex,
+                                  boxShadow: selectedColorIdx === idx
+                                    ? `0 0 0 1px #0b0e16, 0 0 0 3px ${color.hex}, 0 0 12px ${color.hex}80`
+                                    : undefined,
+                                }}
                               />
                             ))}
                           </div>
