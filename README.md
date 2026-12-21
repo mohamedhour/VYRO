@@ -2,12 +2,11 @@
 
 <p align="center">
   <img
-    src="https://raw.githubusercontent.com/mohamedhour/VYRO/main/public/assets/aistudio/vyropage.png"
-    alt="VYRO Fashion"
+    src="https://raw.githubusercontent.com/mohamedhour/VYRO/main/public/assets/aistudio/vryopage.png"
+    alt="VYRO Fashion — Wear the Future"
     width="100%"
   />
 </p>
-  <br />
 
   <h1>VYRO FASHION</h1>
 
