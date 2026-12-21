@@ -1,116 +1,204 @@
-# VYRO Fashion
+ <div align="center">
 
 <p align="center">
   <img
-    src="public/assets/aistudio/vyropage.png"
-    alt="VYRO Fashion — Wear the Future"
+    src="https://raw.githubusercontent.com/mohamedhour/VYRO/main/public/assets/aistudio/vyropage.png"
+    alt="VYRO Fashion"
     width="100%"
   />
 </p>
-
-<p align="center">
-  <strong>Wear the Future.</strong>
   <br />
-  A modern fashion e-commerce platform built to deliver a premium shopping experience.
-</p>
 
-<p align="center">
-  <a href="https://vyro-fashion.hoursimo69.workers.dev/">Live Website</a>
-  ·
-  <a href="https://github.com/mohamedhour/VYRO">GitHub Repository</a>
-</p>
+  <h1>VYRO FASHION</h1>
+
+  <h3>WEAR THE FUTURE. DEFINE YOUR STYLE.</h3>
+
+  <p>
+    A next-generation fashion commerce experience.
+    <br />
+    Designed for the future of streetwear.
+  </p>
+
+  <br />
+
+  <a href="https://vyro-fashion.hoursimo69.workers.dev/">
+    <img src="https://img.shields.io/badge/EXPLORE%20VYRO-LIVE%20STORE-e9003f?style=for-the-badge" alt="Explore VYRO" />
+  </a>
+
+  <a href="https://github.com/mohamedhour/VYRO">
+    <img src="https://img.shields.io/badge/SOURCE-GITHUB-181717?style=for-the-badge&logo=github" alt="GitHub Repository" />
+  </a>
+
+  <br /><br />
+
+  ![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
+  ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+  ![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)
+  ![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)
+  ![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white)
+  ![TiDB](https://img.shields.io/badge/Database-TiDB-00A6A6?style=flat-square)
+
+</div>
 
 ---
 
-## Overview
+## THE BRAND
 
-**VYRO Fashion** is a modern e-commerce platform designed for a premium online fashion shopping experience.
+**Fashion beyond limits.**
 
-The platform combines a responsive storefront with an administration workspace, allowing customers to explore products and manage their shopping experience while administrators manage products, orders, promotions, and inventory from one place.
+VYRO is a full-stack fashion commerce platform built around a futuristic streetwear identity.
 
-The project focuses on clean UI design, reliable commerce workflows, inventory accuracy, and secure server-side operations.
+The platform combines a customer-facing shopping experience with an integrated administration workspace, bringing products, customers, orders, promotions, and inventory operations into one digital ecosystem.
 
-## Main Features
+Our focus is simple: combine modern technology, premium visual design, and practical e-commerce functionality.
 
-### Storefront
+---
 
-- Modern and responsive fashion storefront.
-- Product catalog and product details.
-- Product search and browsing.
-- Shopping cart and checkout experience.
-- Customer account functionality.
-- Wishlist functionality.
-- Promotional codes during checkout.
-- Responsive experience across desktop and mobile devices.
+## PLATFORM EXPERIENCE
 
-### Admin Dashboard
+<table>
+<tr>
+<td width="50%" valign="top">
 
-- Centralized administration workspace.
-- Dashboard overview and sales analytics.
-- Product management.
-- Category management.
-- Order management and status updates.
-- Inventory monitoring and stock adjustments.
-- Promotion and discount code management.
-- CSV data export tools.
+### 01 — THE STOREFRONT
 
-### Inventory Management
+A modern shopping environment designed around the VYRO identity.
 
-- Track product stock.
-- Manage stock by product size.
-- Record inventory movements.
-- Monitor stock availability.
-- Update quantities through the administration workspace.
-- Restore stock when eligible orders are cancelled.
+- Responsive shopping experience
+- Product discovery and search
+- Product details and collections
+- Shopping cart and wishlist
+- Customer accounts
+- Multi-language interface
+- Order tracking
 
-### Orders & Checkout
+</td>
+<td width="50%" valign="top">
 
-- Server-side checkout validation.
-- Stock availability verification.
-- Promotion code validation.
-- Order processing and status management.
-- Checkout idempotency support to help prevent duplicate order processing.
+### 02 — THE ADMIN WORKSPACE
 
-### Promotions
+A centralized environment for store operations.
 
-- Create and manage promotional codes.
-- Configure discount rules.
-- Manage promotion availability and usage limits.
-- Validate promotional codes during checkout.
+- Dashboard analytics
+- Product and category management
+- Order management
+- Inventory monitoring
+- Stock adjustments
+- Promo code management
+- Business reporting
 
-## Technology Stack
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-| Layer | Technologies |
+### 03 — VYRO FIT
+
+An interactive outfit-building experience.
+
+- Photo-based outfit preview
+- Product selection
+- Outfit summaries
+- Size and color selection
+- AI stylist integration
+
+</td>
+<td width="50%" valign="top">
+
+### 04 — COMMERCE ENGINE
+
+Backend functionality supporting store operations.
+
+- Server-side checkout
+- Stock validation
+- Promotion validation
+- Order processing
+- Checkout idempotency
+- Database-backed operations
+
+</td>
+</tr>
+</table>
+
+---
+
+## VISUAL IDENTITY
+
+VYRO follows a distinctive visual direction:
+
+| Element | Direction |
 |---|---|
-| Frontend | React, TypeScript, Vite |
-| Styling | Tailwind CSS |
-| Backend | Node.js, Express |
-| Database | MySQL-compatible database |
-| Production Database | TiDB Cloud |
-| Deployment | Cloudflare Workers |
-| Static Assets | Cloudflare Workers Assets |
-| Testing | Node.js tests |
-| Code Quality | Oxlint |
+| Primary palette | Black / Charcoal |
+| Typography | Modern and bold |
+| Accent | Neon Red |
+| Interface | Premium and minimal |
+| Design language | Futuristic streetwear |
+| Experience | Responsive and interactive |
 
-## Architecture
+---
 
-VYRO uses a frontend and backend architecture:
+## TECHNOLOGY
 
-- **Frontend:** React application built with Vite.
-- **Backend:** Express-based API services for commerce and administration.
-- **Database:** MySQL-compatible database for application data.
-- **Production Runtime:** Cloudflare Workers.
-- **Production Database:** TiDB Cloud.
+The platform uses a modern full-stack architecture.
 
-The Cloudflare Worker handles application requests, routes API requests to backend services, and serves the built frontend assets.
+| Technology | Responsibility |
+|---|---|
+| React | User interface |
+| TypeScript | Typed application layer |
+| Vite | Development and production builds |
+| Tailwind CSS | Interface styling |
+| Node.js | Server runtime |
+| Express | Backend services |
+| MySQL / MariaDB | Local database |
+| TiDB Cloud | Production database |
+| Cloudflare Workers | Production runtime |
 
-## Project Structure
+---
+
+## SYSTEM ARCHITECTURE
+
+```mermaid
+flowchart TB
+    U[Customer / Administrator]
+    F[React + TypeScript Frontend]
+    W[Cloudflare Worker]
+    E[Express Application]
+    A[Backend API]
+    S[Workers Assets]
+    D[(TiDB Cloud)]
+    L[(Local MySQL / MariaDB)]
+
+    U --> F
+    F --> W
+    W --> E
+    W --> S
+    E --> A
+    A --> D
+    A --> L
+```
+
+**Production:** Cloudflare Workers handles application requests and serves frontend assets. The backend provides commerce and administration services, using TiDB Cloud for production data.
+
+**Development:** A local MySQL-compatible database supports isolated development and testing.
+
+---
+
+## PROJECT STRUCTURE
 
 ```text
 VYRO/
+│
+├── .github/
+│   └── workflows/
+│
 ├── backend/
-│   ├── server.js
-│   └── ...
+│   ├── database/
+│   │   ├── schema.sql
+│   │   ├── seed.sql
+│   │   └── migrations/
+│   ├── scripts/
+│   └── server.js
+│
 ├── docs/
 │   ├── ARCHITECTURE.md
 │   ├── API.md
@@ -118,76 +206,81 @@ VYRO/
 │   ├── DEVELOPMENT.md
 │   ├── DEPLOYMENT.md
 │   └── SECURITY.md
+│
 ├── public/
 │   └── assets/
-│       └── aistudio/
-│           └── vyropage.png
+│
+├── scripts/
+│
 ├── src/
-│   ├── assets/
 │   ├── components/
-│   ├── pages/
-│   └── ...
-├── worker.ts
+│   ├── context/
+│   ├── data/
+│   └── lib/
+│
 ├── server.ts
-├── package.json
-├── schema.sql
+├── worker.ts
+├── wrangler.jsonc
+├── vite.config.js
 └── README.md
 ```
 
-## Getting Started
+---
 
-### Requirements
+## GETTING STARTED
 
-Before running the project locally, make sure you have:
+### Prerequisites
 
-- Node.js
+- Node.js 22+
 - npm
-- MySQL or MariaDB
-- Git
+- MySQL or MariaDB for local database development
 
-### 1. Clone the repository
+### Installation
+
+**1. Clone the repository**
 
 ```bash
 git clone https://github.com/mohamedhour/VYRO.git
 cd VYRO
 ```
 
-### 2. Install dependencies
+**2. Install dependencies**
 
 ```bash
 npm ci
 npm ci --prefix backend
 ```
 
-### 3. Configure environment variables
+**3. Configure environment variables**
 
-Create the required environment files using the available examples:
+```powershell
+if (!(Test-Path .env)) {
+    Copy-Item .env.example .env
+}
 
-```bash
-.env.example
-backend/.env.example
+if (!(Test-Path backend/.env)) {
+    Copy-Item backend/.env.example backend/.env
+}
 ```
 
-Configure the local API and database connection according to your environment.
+Configure the local API URLs, database connection, and private session secret according to the environment templates.
 
-For local development, the frontend API base URL should point to:
+**4. Prepare the development database**
 
-```env
-VITE_API_BASE_URL=http://localhost:8000
-DATABASE_API_URL=http://localhost:8000
-```
+Create a new empty local database and review:
 
-Configure the backend database connection and session secret in `backend/.env`.
+- `backend/database/schema.sql`
+- `backend/database/seed.sql`
 
-**Important:** Never commit real passwords, API keys, session secrets, or production credentials.
+Do not apply fresh-install schemas or development seeds to an existing production database.
 
-### 4. Start the backend
+**5. Start the backend**
 
 ```bash
 npm start --prefix backend
 ```
 
-### 5. Start the frontend
+**6. Start the frontend**
 
 In a separate terminal:
 
@@ -195,29 +288,15 @@ In a separate terminal:
 npm run dev
 ```
 
-Open the local development URL displayed by Vite, usually:
+Open:
 
-```text
-http://localhost:5173
-```
+`http://localhost:5173`
 
-## Database & Migrations
+---
 
-VYRO uses a MySQL-compatible database.
+## QUALITY & VERIFICATION
 
-The repository contains database schema and migration files for application setup and database changes.
-
-**Database safety guidelines:**
-
-- Back up the database before applying migrations.
-- Review migration requirements before execution.
-- Do not run fresh-install schema scripts against an existing production database without reviewing their effects.
-- Never use production credentials in local development.
-- Verify database changes in a separate environment before production deployment.
-
-## Quality Checks
-
-Run the following commands before submitting changes:
+Run the available project checks:
 
 ```bash
 npm run lint
@@ -226,61 +305,86 @@ node --check backend/server.js
 npm run build
 ```
 
-These checks help validate code quality, application behavior, backend syntax, and frontend production builds.
+Database-backed integration tests require an explicitly isolated local test database.
 
-Passing automated checks does not automatically guarantee that production database operations or live integrations have been verified.
-
-## Documentation
-
-Additional technical documentation is available in the `docs/` directory:
-
-- [Architecture](docs/ARCHITECTURE.md)
-- [API Documentation](docs/API.md)
-- [Database Documentation](docs/DATABASE.md)
-- [Development Guide](docs/DEVELOPMENT.md)
-- [Deployment Guide](docs/DEPLOYMENT.md)
-- [Security Documentation](docs/SECURITY.md)
-
-## Deployment
-
-The production application is deployed using Cloudflare Workers.
-
-**Live website:**
-
-https://vyro-fashion.hoursimo69.workers.dev/
-
-Deployment configuration and environment-specific settings should be reviewed before publishing changes.
-
-## Security
-
-Security is an important part of VYRO's development.
-
-The project follows these principles:
-
-- Keep sensitive credentials on the server.
-- Validate important operations on the backend.
-- Protect administrative functionality.
-- Use secure session configuration.
-- Validate stock and promotion rules during checkout.
-- Avoid exposing customer information in logs and exports.
-- Review database migrations before deployment.
-
-For more information, see [SECURITY.md](docs/SECURITY.md).
-
-## License
-
-This project is licensed under the MIT License.
-
-## Author
-
-**Mohamed Hour**
-
-GitHub: [@mohamedhour](https://github.com/mohamedhour)
+Passing these checks does not independently verify production database connectivity or live deployment behavior.
 
 ---
 
-<p align="center">
-  <strong>VYRO Fashion</strong>
+## SECURITY FIRST
+
+Security is part of the platform's development approach.
+
+- Server-side validation for sensitive operations.
+- Private environment configuration.
+- Protected administrator functionality.
+- Database migration review.
+- Protection of customer information.
+- No production credentials in source control.
+- No private customer information in public screenshots.
+
+For further details, see [SECURITY.md](docs/SECURITY.md).
+
+---
+
+## DOCUMENTATION
+
+| Resource | Description |
+|---|---|
+| [Architecture](docs/ARCHITECTURE.md) | System architecture |
+| [API Reference](docs/API.md) | Application API |
+| [Database](docs/DATABASE.md) | Database structure |
+| [Development](docs/DEVELOPMENT.md) | Local setup |
+| [Deployment](docs/DEPLOYMENT.md) | Production deployment |
+| [Security](docs/SECURITY.md) | Security practices |
+
+---
+
+## PROJECT STATUS
+
+VYRO is an actively developed project.
+
+Future development directions include further improvements to the storefront, analytics, product discovery, administration experience, and VYRO FIT capabilities.
+
+---
+
+## CONTRIBUTING
+
+Contributions and focused bug reports are welcome.
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Implement your changes.
+4. Run the available quality checks.
+5. Review the changes for security and privacy.
+6. Submit a pull request.
+
+---
+
+## LICENSE
+
+Distributed under the MIT License.
+
+See [LICENSE](LICENSE) for details.
+
+---
+
+<div align="center">
+
   <br />
-  Wear the Future.
-</p>
+
+  <h1>VYRO.</h1>
+
+  **FASHION BEYOND LIMITS.**
+
+  <br />
+
+  Built with vision. Designed for the future.
+
+  <br /><br />
+
+  **Created by [Mohamed Hour](https://github.com/mohamedhour)**
+
+  [VISIT VYRO](https://vyro-fashion.hoursimo69.workers.dev/) · [EXPLORE SOURCE](https://github.com/mohamedhour/VYRO)
+
+</div>
