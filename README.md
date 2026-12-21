@@ -1,6 +1,12 @@
 <div align="center">
 
-<img src="public/assets/aistudio/vyropage.png" alt="VYRO Fashion — Dress the Future" width="100%" />
+<p align="center">
+  <img
+    src="public/assets/aistudio/vyropage.png"
+    alt="VYRO Fashion — Wear the Future"
+    width="100%"
+  />
+</p>
 
 # VYRO Fashion
 
